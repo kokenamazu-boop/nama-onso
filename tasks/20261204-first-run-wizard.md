@@ -1,6 +1,6 @@
 # タスク：段階3 初回ウィザード（案内ビュー）
 
-ステータス：TODO
+ステータス：DONE
 対象：gui-tauri/
 ブランチ：main
 
@@ -33,3 +33,46 @@
 
 ## 注意
 - コマンドは1行に1つずつ書くこと（連結・パイプは使わない）
+
+## 結果
+
+ステータス：DONE
+
+### 変更点
+
+- `gui-tauri/src/lib/wizard.ts`（新規）
+  - 既読フラグ `nama.onso.wizardSeen`（テーマ・最近フォルダと同じ
+    localStorage 置き場）と `hasSeenWizard` / `markWizardSeen`
+  - 案内の文面データ `WIZARD_STEPS`（素材の用意 → 波形タブで割り当て・
+    保存（一括処理に言及）→ 音素DBで探す（カバレッジに言及）→ 選抜タブで
+    音源化）。現行ウィザードの mvt 導入 UI・別窓説明は引きずらず、
+    項目ごとにタブ名を持たせた
+- `gui-tauri/src/components/Wizard.tsx`（新規）
+  - 既存 `Modal` を使った案内ビュー。左に全ステップの一覧（クリックで
+    移動）、下に選択中ステップの説明。戻る／次へ／はじめる／閉じる。
+    外側クリック・Esc でも閉じられる
+- `gui-tauri/src/App.tsx`
+  - 起動時に既読フラグを見て初回だけ自動表示（表示時点で既読にする）
+  - ヘッダー右端に「ヘルプ」ボタンを追加し、いつでも開き直せる
+- `gui-tauri/src/styles.css`
+  - `.shell-help` とウィザード（`.wizard-*`）のスタイルを追加。
+    既存の配色変数を使うのでライト／ダーク両対応
+- `gui-tauri/src/lib/wizard.test.ts`（新規）
+  - 初回のみ表示・既読後の非表示・storage 例外時の挙動・ステップの
+    並びと必須項目を確認（5 tests）
+
+核（`core.py` / `db.py` / `export_audio.py` / `gui.py`）とサイドカーは無変更。
+
+### 確認結果
+
+- `npm test`（gui-tauri）: PASS（11 files / 71 tests。うち wizard 5 tests）
+- `npm run build`（gui-tauri）: PASS
+- `npm run tauri build`（gui-tauri）: PASS（`nama-onso-db.exe` 生成）
+- `python selftest.py`: PASS
+
+### 未確認
+
+- 実画面の目視はしていない（Tauri 実行中の見た目、初回→2回目の
+  自動表示切り替え、ヘルプからの再表示）。文面の最終確認は名雪が実物を
+  見て行う前提の土台まで。
+

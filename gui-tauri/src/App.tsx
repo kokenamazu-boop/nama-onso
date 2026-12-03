@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { Wizard } from "./components/Wizard";
 import CurateTab from "./tabs/CurateTab";
 import DbTab from "./tabs/DbTab";
 import WaveTab from "./tabs/WaveTab";
 import type { Theme, WaveOpenRequest } from "./lib/types";
+import { hasSeenWizard, markWizardSeen } from "./lib/wizard";
 
 const THEME_KEY = "nama.onso.theme";
 type Tab = "wave" | "db" | "curate";
@@ -11,10 +13,18 @@ function initialTheme(): Theme {
   return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
 }
 
+function firstRunWizard(): boolean {
+  if (hasSeenWizard(localStorage)) return false;
+  // Closing the guide (or the app) at any point counts as seen; Help reopens it.
+  markWizardSeen(localStorage);
+  return true;
+}
+
 export default function App() {
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [tab, setTab] = useState<Tab>("wave");
   const [waveRequest, setWaveRequest] = useState<WaveOpenRequest | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(firstRunWizard);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -74,6 +84,13 @@ export default function App() {
             ダーク
           </button>
         </div>
+        <button
+          className="btn small shell-help"
+          onClick={() => setWizardOpen(true)}
+          title="はじめての案内を開く"
+        >
+          ヘルプ
+        </button>
       </header>
 
       <main className="shell-body">
@@ -87,6 +104,8 @@ export default function App() {
           <CurateTab isActive={tab === "curate"} />
         </div>
       </main>
+
+      {wizardOpen ? <Wizard onClose={() => setWizardOpen(false)} /> : null}
     </div>
   );
 }
