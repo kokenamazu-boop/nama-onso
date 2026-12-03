@@ -1,6 +1,7 @@
 # タスク：モーラ数の食い違い対策（核の自動マージ＋GUIの合体ボタン）
 
-ステータス：TODO
+ステータス：TODO（再開待ち：core.py の編集許可を追加済み 582c004。
+前回の「未決（実装をブロック）」節は解消済みとして読み飛ばすこと）
 対象：core.py（name_units／align_names まわり）、gui-tauri/、
 　　　sidecar/onso_sidecar.py（wave_save のピッチ扱いのみ）
 ブランチ：main
@@ -58,15 +59,3 @@
 ## 注意
 - コマンドは1行に1つずつ書くこと（連結・パイプは使わない）
 - 実素材での最終確認は名雪が行う。ここでは再現ケースの固定まで
-
-## 未決（実装をブロック）
-- 2026-12-04 実行時に `core.py` への編集が権限で拒否された
-  （`.opencode/agents/hub-impl.md` の permissions が edit を `*` で deny し、
-  allow は `tasks/*` `tools/*` `gui-tauri/*` `gui-tauri/src/*` `sidecar/*` のみ）。
-- 対策1（core.py の name_units / align_names 自動マージ）は本タスクの必須要件だが、
-  `core.py` を編集できないため未実装。完了条件（selftest の再現ケース固定、
-  `python selftest.py` PASS）も満たせない。
-- 必要なら権限変更：`.opencode/agents/hub-impl.md` の permissions に
-  `action: edit, resource: "core.py", effect: allow`（または `*.py`）を追加する。
-- ルール（`.opencode/agents/hub-impl.md` 112-116 行）により、python 経由の書き込み等で
-  迂回せず、ここで停止した。作業ツリーはクリーン（未コミット変更なし）。
