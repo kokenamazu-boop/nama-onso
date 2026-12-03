@@ -58,3 +58,15 @@
 ## 注意
 - コマンドは1行に1つずつ書くこと（連結・パイプは使わない）
 - 実素材での最終確認は名雪が行う。ここでは再現ケースの固定まで
+
+## 未決（実装をブロック）
+- 2026-12-04 実行時に `core.py` への編集が権限で拒否された
+  （`.opencode/agents/hub-impl.md` の permissions が edit を `*` で deny し、
+  allow は `tasks/*` `tools/*` `gui-tauri/*` `gui-tauri/src/*` `sidecar/*` のみ）。
+- 対策1（core.py の name_units / align_names 自動マージ）は本タスクの必須要件だが、
+  `core.py` を編集できないため未実装。完了条件（selftest の再現ケース固定、
+  `python selftest.py` PASS）も満たせない。
+- 必要なら権限変更：`.opencode/agents/hub-impl.md` の permissions に
+  `action: edit, resource: "core.py", effect: allow`（または `*.py`）を追加する。
+- ルール（`.opencode/agents/hub-impl.md` 112-116 行）により、python 経由の書き込み等で
+  迂回せず、ここで停止した。作業ツリーはクリーン（未コミット変更なし）。
