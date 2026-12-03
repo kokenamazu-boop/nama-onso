@@ -24,6 +24,12 @@ permissions:
   - action: edit
     resource: "core.py"
     effect: allow
+  - action: edit
+    resource: "batch.py"
+    effect: allow
+  - action: edit
+    resource: "selftest.py"
+    effect: allow
   - action: shell
     resource: "*"
     effect: deny
