@@ -1,67 +1,70 @@
+/* Nama Hub 系パレット。ライトは Hub の紙色を保ちつつ差し色をパンプキン橙に、
+   ダークは Hub のチャコール×パンプキンに寄せる。 */
 :root {
-  --bg: #f3f1ec;
-  --panel: #fcfbf8;
-  --panel-2: #efebe3;
-  --surface: #e8e3d9;
-  --surface-hover: #dfd8cc;
-  --text: #2c2b27;
-  --text-soft: #4b4943;
-  --muted: #726d63;
-  --line: #d7d1c5;
-  --line-soft: #e6e1d7;
-  --line-strong: #bdb5a7;
-  --accent: #6d7f6a;
-  --accent-hover: #7f927b;
-  --accent-soft: rgba(109, 127, 106, 0.13);
-  --accent-strong: rgba(109, 127, 106, 0.26);
-  --accent-ink: #fbfdf9;
-  --danger: #a84232;
+  --bg: #eae7e1;
+  --panel: #faf8f4;
+  --panel-2: #f1ece3;
+  --surface: #e7e0d4;
+  --surface-hover: #ddd4c6;
+  --text: #2d2a25;
+  --text-soft: #4a453d;
+  --muted: #6f675c;
+  --line: #d8d1c5;
+  --line-soft: #e6e0d5;
+  --line-strong: #bdb2a2;
+  --accent: #b9550d;
+  --accent-hover: #cf6516;
+  --accent-soft: rgba(185, 85, 13, 0.12);
+  --accent-strong: rgba(185, 85, 13, 0.24);
+  --accent-ink: #fff9f2;
+  --danger: #a83a2a;
   --ok: #2f7c50;
-  --shadow: 0 18px 50px rgba(42, 38, 30, 0.18);
-  --input-bg: #fffefb;
-  --head-bg: #f0ece4;
-  --row-odd: rgba(42, 38, 30, 0.018);
-  --playing: rgba(109, 127, 106, 0.16);
-  --scroll: #c8c1b4;
-  --wave-grid: rgba(46, 45, 41, 0.10);
-  --wave-label: #8a857b;
+  --shadow: 0 1px 2px rgba(45, 37, 28, 0.06), 0 10px 28px rgba(45, 37, 28, 0.10);
+  --input-bg: #fffdf9;
+  --head-bg: #f2ede5;
+  --row-odd: rgba(45, 37, 28, 0.018);
+  --playing: rgba(185, 85, 13, 0.12);
+  --scroll: #c9bfae;
+  --wave-grid: rgba(45, 42, 37, 0.10);
+  --wave-label: #8a8175;
   --wave-checked: #2f8f4e;
-  --wave-pending: #c2741c;
-  --wave-select: #5f7565;
+  --wave-pending: #8f6f00;
+  --wave-select: #a05a25;
   --wave-playhead: #b23b2e;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg: #17181a;
-  --panel: #1e2023;
-  --panel-2: #232529;
-  --surface: #2a2d31;
-  --surface-hover: #34383d;
-  --text: #e6e4df;
-  --text-soft: #c9c6bf;
-  --muted: #a09b92;
-  --line: #34373c;
-  --line-soft: #2b2e32;
-  --line-strong: #4b4f55;
-  --accent: #9db39a;
-  --accent-hover: #b1c6ae;
-  --accent-soft: rgba(157, 179, 154, 0.15);
-  --accent-strong: rgba(157, 179, 154, 0.28);
-  --accent-ink: #14180f;
+  --bg: #101010;
+  --panel: #181512;
+  --panel-2: #1f1b17;
+  --surface: #292119;
+  --surface-hover: #342b21;
+  --text: #f0ece6;
+  --text-soft: #d6cec3;
+  --muted: #b4a89c;
+  --line: #2f2922;
+  --line-soft: #241f1a;
+  --line-strong: #463d32;
+  --accent: #f59a45;
+  --accent-hover: #ffad5f;
+  --accent-soft: rgba(245, 154, 69, 0.14);
+  --accent-strong: rgba(245, 154, 69, 0.28);
+  --accent-ink: #1b1207;
   --danger: #e07a6a;
-  --ok: #57c795;
-  --shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
-  --input-bg: #141619;
-  --head-bg: #191b1e;
+  --ok: #4cc38a;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 14px 36px rgba(0, 0, 0, 0.45);
+  --input-bg: #0c0a08;
+  --head-bg: #14110e;
   --row-odd: rgba(255, 255, 255, 0.012);
-  --playing: rgba(157, 179, 154, 0.18);
-  --scroll: #454a51;
-  --wave-grid: rgba(232, 237, 243, 0.09);
-  --wave-label: #9a958c;
+  --playing: rgba(245, 154, 69, 0.16);
+  --scroll: #4a4137;
+  --wave-grid: rgba(240, 236, 230, 0.09);
+  --wave-label: #b4a89c;
   --wave-checked: #4cc38a;
-  --wave-pending: #d9a441;
-  --wave-select: #a9c0b3;
+  /* 差し色の橙と混ざらないよう、未確認は金寄りへずらす。 */
+  --wave-pending: #e6c34a;
+  --wave-select: #f2b46c;
   --wave-playhead: #f07f6e;
   color-scheme: dark;
 }
@@ -80,7 +83,8 @@ body,
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: "Yu Gothic UI", "Meiryo", "Segoe UI", system-ui, sans-serif;
+  font-family: "Noto Sans JP", "Yu Gothic UI", "Hiragino Kaku Gothic ProN",
+    "Meiryo", "Segoe UI", system-ui, sans-serif;
   font-size: 12.5px;
   line-height: 1.5;
   overflow: hidden;
@@ -115,7 +119,7 @@ button {
 ::-webkit-scrollbar-thumb {
   background: var(--scroll);
   border: 3px solid transparent;
-  border-radius: 6px;
+  border-radius: 3px;
   background-clip: padding-box;
 }
 
@@ -154,13 +158,15 @@ button {
 .shell-mark {
   display: grid;
   place-items: center;
-  width: 25px;
-  height: 25px;
+  width: 28px;
+  height: 28px;
   border-radius: 7px;
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 700;
-  font-size: 13px;
+  font-size: 15px;
+  line-height: 1;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.18);
 }
 
 .shell-title {
@@ -208,26 +214,36 @@ button {
 
 .theme-switch {
   display: inline-flex;
-  gap: 2px;
   margin-left: auto;
-  padding: 2px;
+  padding: 0;
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--bg);
+  border-radius: 4px;
+  background: var(--panel-2);
+  overflow: hidden;
 }
 
 .theme-switch button {
-  padding: 3px 9px;
+  padding: 4px 10px;
   background: transparent;
   border: 0;
-  border-radius: 999px;
+  border-radius: 0;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.theme-switch button + button {
+  border-left: 1px solid var(--line);
+}
+
+.theme-switch button:hover {
+  color: var(--text);
 }
 
 .theme-switch button.active {
   background: var(--accent);
   color: var(--accent-ink);
+  font-weight: 600;
 }
 
 .shell-body {
@@ -295,14 +311,15 @@ button {
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 25px;
-  height: 25px;
+  width: 28px;
+  height: 28px;
   border-radius: 7px;
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 700;
-  font-size: 13px;
-  box-shadow: 0 1px 6px var(--accent-soft);
+  font-size: 15px;
+  line-height: 1;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.18);
 }
 
 .brand-name {
@@ -361,7 +378,7 @@ input,
 select {
   background: var(--input-bg);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 3px;
   padding: 3px 7px;
   font-size: 12px;
   min-width: 0;
@@ -386,7 +403,7 @@ select {
 .btn {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 3px;
   padding: 4px 10px;
   font-size: 12px;
   line-height: 1.4;
@@ -456,7 +473,7 @@ select {
   padding: 4px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 4px;
   box-shadow: var(--shadow);
 }
 
@@ -469,7 +486,7 @@ select {
   padding: 6px 9px;
   background: transparent;
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   text-align: left;
   font-size: 12px;
 }
@@ -577,7 +594,7 @@ select {
   margin: 8px 14px 0;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 4px;
   overflow: hidden;
 }
 
@@ -821,7 +838,7 @@ select {
   max-height: calc(100vh - 40px);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 6px;
   box-shadow: var(--shadow);
 }
 
@@ -850,7 +867,7 @@ select {
   padding: 0;
   background: transparent;
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   color: var(--muted);
   font-size: 18px;
   line-height: 1;
@@ -941,7 +958,7 @@ select {
   max-height: 340px;
   margin-top: 10px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 3px;
   overflow: auto;
 }
 
@@ -982,7 +999,7 @@ select {
   padding: 6px 8px;
   background: var(--input-bg);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 3px;
   font-family: Consolas, "Cascadia Mono", monospace;
   font-size: 11px;
   line-height: 1.5;
@@ -1074,7 +1091,7 @@ select {
   min-height: 200px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 4px;
   overflow: hidden;
 }
 
@@ -1239,7 +1256,7 @@ select {
   min-width: 0;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 4px;
   overflow: hidden;
 }
 
@@ -1345,7 +1362,7 @@ select {
   overflow: auto;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
 .wave-side .btn {
@@ -1479,7 +1496,7 @@ select {
   min-width: 0;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 4px;
   overflow: hidden;
 }
 
@@ -1563,7 +1580,7 @@ select {
   overflow: auto;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
 .batch-progress-track {
@@ -1613,7 +1630,7 @@ select {
   padding: 4px 7px;
   background: var(--input-bg);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 3px;
   color: var(--text-soft);
   font-family: Consolas, "Cascadia Mono", monospace;
   font-size: 11px;
@@ -1625,7 +1642,7 @@ select {
   padding: 6px 8px;
   background: var(--input-bg);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 3px;
   font-family: Consolas, "Cascadia Mono", monospace;
   font-size: 11px;
   overflow-wrap: anywhere;
@@ -1656,7 +1673,7 @@ select {
   padding: 10px 12px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 4px;
   flex: 0 0 auto;
 }
 
@@ -1668,7 +1685,7 @@ select {
   padding: 8px 10px;
   background: var(--panel-2);
   border: 1px solid var(--line-soft);
-  border-radius: 6px;
+  border-radius: 3px;
 }
 
 .curate-setting-line {
@@ -1756,7 +1773,7 @@ select {
 .curate-table {
   max-height: 240px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 3px;
   overflow: auto;
 }
 
@@ -1823,7 +1840,7 @@ select {
   padding: 7px 9px;
   background: var(--input-bg);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 3px;
   color: var(--text-soft);
   font-family: Consolas, "Cascadia Mono", monospace;
   font-size: 11px;
@@ -1860,7 +1877,7 @@ select {
   padding: 6px 9px;
   background: var(--panel-2);
   border: 1px solid var(--line-soft);
-  border-radius: 6px;
+  border-radius: 3px;
   color: var(--text-soft);
   font-size: 12px;
   text-align: left;
@@ -1917,7 +1934,7 @@ select {
   padding: 10px 12px;
   background: var(--input-bg);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
 .wizard-detail h3 {

@@ -51,29 +51,29 @@ type ViewState = { start: number; span: number; width: number };
 function palette(theme: Theme) {
   if (theme === "dark") {
     return {
-      wave: "#93aaa5",
-      progress: "#c3d6d1",
-      grid: "rgba(232,237,243,0.09)",
-      label: "#9a958c",
+      wave: "#c9b49a",
+      progress: "#f0c48a",
+      grid: "rgba(240,236,230,0.09)",
+      label: "#b4a89c",
       checked: "rgba(76,195,138,0.22)",
-      pending: "rgba(217,164,65,0.22)",
+      pending: "rgba(230,195,74,0.22)",
       boundaryChecked: "#4cc38a",
-      boundaryPending: "#d9a441",
+      boundaryPending: "#e6c34a",
       playhead: "#f07f6e",
-      selected: "#a9c0b3",
+      selected: "#f2b46c",
     };
   }
   return {
-    wave: "#647570",
-    progress: "#3f4f4a",
-    grid: "rgba(46,45,41,0.10)",
-    label: "#8a857b",
+    wave: "#7a6f60",
+    progress: "#3d3830",
+    grid: "rgba(45,42,37,0.10)",
+    label: "#8a8175",
     checked: "rgba(47,143,78,0.18)",
-    pending: "rgba(194,116,28,0.18)",
+    pending: "rgba(143,111,0,0.18)",
     boundaryChecked: "#2f8f4e",
-    boundaryPending: "#c2741c",
+    boundaryPending: "#8f6f00",
     playhead: "#b23b2e",
-    selected: "#5f7565",
+    selected: "#a05a25",
   };
 }
 

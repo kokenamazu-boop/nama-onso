@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "なま音素（GUI 試作）",
+        "title": "なま音素",
         "width": 1280,
         "height": 760,
         "minWidth": 1024,
@@ -40,7 +40,7 @@
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ],
-    "shortDescription": "音素DB窓の試作（段階1）",
-    "longDescription": "nama-onso の音素DB窓を Tauri 2 + React で置き換える試作。検索・試聴・ドラッグ・書き出しを Python サイドカー経由で行います。"
+    "shortDescription": "音素素材の作成・整理",
+    "longDescription": "nama-onso の音素DB・波形編集・音素の選抜を Tauri 2 + React で行うデスクトップアプリ。検索・試聴・ドラッグ・書き出しは Python サイドカー経由で行います。"
   }
 }

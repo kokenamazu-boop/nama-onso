@@ -41,9 +41,7 @@ export default function App() {
       <header className="shell-head">
         <div className="shell-brand">
           <span className="shell-mark">音</span>
-          <span className="shell-title">
-            なま音素<small>GUI 試作</small>
-          </span>
+          <span className="shell-title">なま音素</span>
         </div>
         <nav className="shell-tabs" aria-label="画面">
           <button
