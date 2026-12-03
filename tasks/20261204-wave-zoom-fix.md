@@ -1,6 +1,6 @@
 # タスク：波形タブのズーム時表示バグと境界ドラッグの修正
 
-ステータス：TODO
+ステータス：BLOCKED（権限）
 対象：gui-tauri/（必要なら sidecar/onso_sidecar.py の wave.open 返却内容まで）
 ブランチ：main
 
@@ -46,3 +46,72 @@
 ## 注意
 - コマンドは1行に1つずつ書くこと（連結・パイプは使わない）
 - 実行系の確認は python の単独コマンド経由を優先する
+
+## 結果（2026-12-04、実装前に権限で停止）
+
+### 原因の特定（症状A・Bは同一原因）
+
+`gui-tauri/src/components/WaveView.tsx` の wavesurfer `scroll` ハンドラが、
+イベントの第1引数を「スクロールのピクセル数」と誤解している。
+
+wavesurfer.js 8.1.0 の型定義では:
+
+```ts
+scroll: [visibleStartTime: number, visibleEndTime: number, scrollLeft: number, scrollRight: number];
+```
+
+第1引数は**秒**の表示開始時刻。現状コードは:
+
+```ts
+const removeScroll = ws.on("scroll", (pixels) => {
+  const current = viewRef.current;
+  const pxPerSecond = current.width / Math.max(1e-9, current.span);
+  const next = {
+    ...current,
+    start: clamp(pixels / pxPerSecond, 0, Math.max(0, facts.seconds - current.span)),
+  };
+  ...
+});
+```
+
+`visibleStartTime / pxPerSecond` を `start` に入れてしまうため、
+`applyView()` 内の `ws.setScroll(...)` や再生時のオートスクロールで
+`scroll` が発火するたびに `view.start` がほぼ 0 に壊れる。
+
+- 等倍表示では `start` の上限が 0 なのでクランプに隠れて見えない。
+- ズーム時はオーバーレイ（帯・境界・選択枠・プレイヘッド）が
+  実際の波形スクロール位置（例: 3秒付近）ではなく 0 秒付近を基準に描かれ、
+  再生位置付近の候補帯が `visibleEnd` 外として消える（症状A）。
+- `timeAt()` も同じ壊れた `view.start` を使うため、5px 判定の時刻が
+  大きくずれて境界を掴めない（症状B）。
+
+### 修正案（最小差分）
+
+`WaveView.tsx` の上記 `scroll` ハンドラを次に置き換えるだけ:
+
+```ts
+// wavesurfer: scroll = [visibleStartTime(秒), visibleEndTime, scrollLeft, scrollRight]
+const removeScroll = ws.on("scroll", (visibleStartTime) => {
+  const current = viewRef.current;
+  const next = {
+    ...current,
+    start: clamp(visibleStartTime, 0, Math.max(0, facts.seconds - current.span)),
+  };
+  viewRef.current = next;
+  setView(next);
+  setPlayhead(ws.getCurrentTime());
+});
+```
+
+波形描画（wavesurfer の minPxPerSec）・プレイヘッド・オーバーレイの
+時刻⇔ピクセル換算は、これで同じ「表示開始秒」を共有する。
+peaks の配列長・バケット秒対応、Regions の重なりは原因ではないと判断
+（peaks は `2*bucket` 点を `duration` に線形対応させており整合）。
+
+### 停止理由
+
+このセッションのエージェント権限（`.opencode/agents/hub-impl.md`）が
+`plugins/*` `tasks/*` `tools/*` `hub/*` と一部 `docs/*` のみ編集を許可し、
+`gui-tauri/**` への edit / write を拒否する。修正は `gui-tauri/` のため
+実施できず、ビルド・Check・commit は未実行。権限に `gui-tauri/*` の
+edit allow を追加すれば、上記差分の適用から再開できる。
