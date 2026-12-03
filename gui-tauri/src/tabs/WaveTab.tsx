@@ -5,6 +5,7 @@ import { WaveView, type WaveHandle } from "../components/WaveView";
 import * as api from "../lib/api";
 import { chooseWav } from "../lib/dialogs";
 import { basename, errorText } from "../lib/format";
+import { BatchView } from "./BatchView";
 import {
   clampEnd,
   clampStart,
@@ -64,6 +65,7 @@ export default function WaveTab({ isActive, request, theme }: WaveTabProps) {
   const [looping, setLooping] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState("");
+  const [view, setView] = useState<"wave" | "batch">("wave");
 
   const waveRef = useRef<WaveHandle | null>(null);
   const unitsRef = useRef<Unit[]>(units);
@@ -460,7 +462,7 @@ export default function WaveTab({ isActive, request, theme }: WaveTabProps) {
   playRef.current = togglePlay;
 
   useEffect(() => {
-    if (!isActive) return;
+    if (!isActive || view !== "wave") return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
@@ -490,7 +492,7 @@ export default function WaveTab({ isActive, request, theme }: WaveTabProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isActive]);
+  }, [isActive, view]);
 
   useEffect(() => {
     const element = listRef.current?.querySelector(`[data-unit="${selected}"]`);
@@ -499,6 +501,25 @@ export default function WaveTab({ isActive, request, theme }: WaveTabProps) {
 
   return (
     <div className="tab-pane wave-tab">
+      <div className="wave-subtabs" role="tablist" aria-label="波形タブの表示">
+        <button
+          role="tab"
+          aria-selected={view === "wave"}
+          className={`wave-subtab${view === "wave" ? " active" : ""}`}
+          onClick={() => setView("wave")}
+        >
+          波形編集
+        </button>
+        <button
+          role="tab"
+          aria-selected={view === "batch"}
+          className={`wave-subtab${view === "batch" ? " active" : ""}`}
+          onClick={() => setView("batch")}
+        >
+          フォルダ一括処理
+        </button>
+      </div>
+      <div className="wave-subview" hidden={view !== "wave"}>
       <header className="wave-top">
         <button className="btn" onClick={() => void pickWav()} disabled={working}>
           WAVを開く
@@ -774,6 +795,10 @@ export default function WaveTab({ isActive, request, theme }: WaveTabProps) {
           <p className="note">変更すると確認済みになります。元のWAVは変更しません。</p>
         </Modal>
       ) : null}
+      </div>
+      <div className="wave-subview" hidden={view !== "batch"}>
+        <BatchView />
+      </div>
     </div>
   );
 }

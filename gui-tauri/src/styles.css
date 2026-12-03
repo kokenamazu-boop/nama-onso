@@ -1380,3 +1380,244 @@ select {
   margin: 1px 0;
   font-size: 11px;
 }
+
+/* --------------------------------------------------------------- batch */
+.wave-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 14px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+
+.wave-subtab {
+  padding: 6px 12px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.wave-subtab:hover {
+  color: var(--text);
+}
+
+.wave-subtab.active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+.wave-subview {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.wave-subview[hidden] {
+  display: none;
+}
+
+.batch-view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.batch-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+
+.batch-folder {
+  flex: 1 1 220px;
+  min-width: 120px;
+  max-width: 460px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.batch-toolbar select {
+  max-width: 260px;
+}
+
+.batch-main {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 8px;
+  padding: 8px 14px;
+}
+
+.batch-list-wrap {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.batch-list-head,
+.batch-row {
+  display: grid;
+  grid-template-columns: 40px minmax(160px, 1.4fr) 140px 56px minmax(120px, 1fr);
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+}
+
+.batch-list-head {
+  height: 26px;
+  background: var(--head-bg);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10.5px;
+  flex: 0 0 auto;
+}
+
+.batch-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.batch-row {
+  height: 24px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 11.5px;
+}
+
+.batch-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-index {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.batch-status {
+  color: var(--muted);
+}
+
+.batch-row.ok .batch-status {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.batch-row.failed .batch-status {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.batch-row.failed {
+  color: var(--danger);
+}
+
+.batch-row.skipped {
+  color: var(--text-soft);
+}
+
+.batch-units,
+.batch-note {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-side {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  width: 236px;
+  gap: 5px;
+  padding: 8px;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.batch-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.batch-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.15s ease;
+}
+
+.batch-progress-text {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 10.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+}
+
+.batch-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.batch-summary span {
+  color: var(--muted);
+}
+
+.batch-summary b {
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-report {
+  padding: 4px 7px;
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--text-soft);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.batch-confirm-folder {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}

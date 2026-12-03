@@ -202,4 +202,33 @@ export type WaveOpenRequest = {
   token: number;
 };
 
+// ------------------------------------------------------------------- batch
+export type BatchRow = {
+  file: string;
+  lyrics: string;
+  units: number;
+  pitch: number;
+  status: string;
+  note: string;
+};
+
+export type BatchListResult = {
+  folder: string;
+  files: string[];
+  total: number;
+};
+
+export type BatchRunResult = {
+  folder: string;
+  results: BatchRow[];
+  report: string;
+  total: number;
+  ok: number;
+  failed: number;
+  skipped: number;
+  dry_run: boolean;
+  force: boolean;
+  lyrics_mode: string;
+};
+
 export type Theme = "light" | "dark";

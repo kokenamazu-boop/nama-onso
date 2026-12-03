@@ -20,6 +20,8 @@ Deliberate extensions over the spec table (all optional, result-only):
 * ``wave.open`` can load an existing bank (``load_bank``) for the DB → waveform
   tab connection.
 * ``wave.align`` runs in a worker thread and emits ``align`` / ``pitch`` progress.
+* ``batch.run`` runs ``batch.run_folder`` in a worker thread and emits one
+  ``batch`` progress event per file (start / done).
 """
 from __future__ import annotations
 
@@ -36,6 +38,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+import batch  # noqa: E402
 import core  # noqa: E402
 import db  # noqa: E402
 
@@ -499,6 +502,67 @@ class Sidecar:
         core.write_reaper_project(path, facts.path, facts, units)
         return {"path": path}
 
+    # --------------------------------------------------------------- batch
+    def batch_run(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        folder = str(params.get("folder") or "").strip()
+        if not folder:
+            raise ValueError("フォルダを指定してください。")
+        folder = os.path.abspath(folder)
+        if not os.path.isdir(folder):
+            raise ValueError(f"フォルダが見つかりません: {folder}")
+        if params.get("list_only"):
+            files = sorted(f for f in os.listdir(folder) if f.lower().endswith(batch.AUDIO_EXT))
+            return {"folder": folder, "files": files, "total": len(files)}
+        force = bool(params.get("force"))
+        dry_run = bool(params.get("dry_run"))
+        lyrics_mode = str(params.get("lyrics_mode") or "auto")
+        if lyrics_mode not in ("auto", "name", "stem", "txt"):
+            raise ValueError(f"歌詞モードが不明です: {lyrics_mode}")
+        model = str(params.get("model") or "tifa-1.0-st")
+
+        outcome: Dict[str, Any] = {}
+        failure: List[BaseException] = []
+
+        def work() -> None:
+            try:
+                def on_file(index: int, total: int, name: str) -> None:
+                    progress(phase="batch", stage="start", index=index, total=total,
+                             file=name, status="")
+
+                def on_result(index: int, total: int, row: Dict[str, Any]) -> None:
+                    progress(phase="batch", stage="done", index=index, total=total,
+                             file=row.get("file", ""), status=row.get("status", ""))
+
+                rows = batch.run_folder(
+                    folder, force=force, dry_run=dry_run, lyrics_mode=lyrics_mode,
+                    model=model, on_file=on_file, on_result=on_result,
+                )
+                outcome["results"] = rows
+                outcome["report"] = "" if dry_run else batch.write_report(folder, rows)
+            except BaseException as exc:  # noqa: BLE001 - forward to the response
+                failure.append(exc)
+
+        worker = threading.Thread(target=work, name="batch-run", daemon=True)
+        worker.start()
+        worker.join()
+        if failure:
+            raise failure[0]
+        rows = outcome.get("results") or []
+        ok = sum(1 for row in rows if row.get("status") == "OK")
+        failed = sum(1 for row in rows if row.get("status") == "失敗")
+        return {
+            "folder": folder,
+            "results": rows,
+            "report": outcome.get("report") or "",
+            "total": len(rows),
+            "ok": ok,
+            "failed": failed,
+            "skipped": len(rows) - ok - failed,
+            "dry_run": dry_run,
+            "force": force,
+            "lyrics_mode": lyrics_mode,
+        }
+
     # -------------------------------------------------------------- dispatch
     def dispatch(self, method: str, params: Dict[str, Any]) -> Any:
         handler = {
@@ -521,6 +585,7 @@ class Sidecar:
             "wave.align": self.wave_align,
             "wave.save": self.wave_save,
             "wave.export_rpp": self.wave_export_rpp,
+            "batch.run": self.batch_run,
         }.get(method)
         if handler is None:
             raise ValueError(f"unknown method: {method}")

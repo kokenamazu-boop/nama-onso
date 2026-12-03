@@ -447,7 +447,8 @@ async fn sidecar_call(
         || method == "db.hide_duplicates"
         || method == "db.duplicates"
         || method == "wave.align"
-        || method == "wave.open";
+        || method == "wave.open"
+        || method == "batch.run";
     let timeout = if long_running {
         Duration::from_secs(1800)
     } else {

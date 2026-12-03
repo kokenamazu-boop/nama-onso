@@ -13,6 +13,9 @@ export type ProgressData = {
   index?: number;
   total?: number;
   done?: boolean;
+  stage?: string;
+  file?: string;
+  status?: string;
 };
 
 export function onProgress(handler: (data: ProgressData) => void): Promise<UnlistenFn> {

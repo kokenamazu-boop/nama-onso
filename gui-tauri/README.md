@@ -1,4 +1,4 @@
-# なま音素 GUI 試作（段階1 DB窓＋段階2 波形窓）
+# なま音素 GUI 試作（段階1 DB窓＋段階2 波形窓＋段階3 一括処理）
 
 `nama-onso-db-pilot-spec-20261114.md`（段階1）と
 `nama-onso-waveform-stage2-spec-20261115.md`（段階2）を、既存の tkinter 版とは
@@ -12,6 +12,7 @@ gui-tauri/
   src/                 React 19 + TS
     tabs/DbTab.tsx     段階1の音素DB窓（既存タブ）
     tabs/WaveTab.tsx   段階2の波形窓（メイン）
+    tabs/BatchView.tsx 段階3のフォルダ一括処理（波形タブ内のサブビュー）
     components/WaveView.tsx  wavesurfer.js の波形・リージョン・操作
   src-tauri/           Tauri 2：窓・ダイアログ・サイドカー・音声のasset許可
 sidecar/
@@ -68,6 +69,17 @@ Python の場所は `NAMA_ONSO_PYTHON`、スクリプトは `NAMA_ONSO_SIDECAR` 
 - ライト／ダーク切り替え（U-2）。確認済み＝緑／要確認＝橙だけを機能色として残し、
   それ以外は素朴な中性色です。
 
+### 波形タブ内：フォルダ一括処理（段階3）
+- 波形タブのサブビュー切り替え（「波形編集」／「フォルダ一括処理」、独立タブにしない）。
+- フォルダ選択で対象 WAV と件数を表示。歌詞モード（auto／name／stem／txt）だけ出し、
+  区切り文字は CLI のまま（B-2）。
+- 既存 JSON の上書き（force）は既定 OFF。ON にすると実行前に確認ダイアログを出す（B-1）。
+- 実行はサイドカーの `batch.run`（スレッド＋`phase: "batch"` の進捗イベント）。
+  ファイルごとに「n/N・今のファイル・状態」を出し、画面は固まらない。
+- 終了後は OK／失敗／スキップ・units・note の一覧と、フォルダ内
+  `batch-report.tsv`（`batch.write_report` の出力そのまま）を表示する。
+- 一覧は同じ `batch.run` の `list_only` を使う（追加メソッドは `batch.run` の1つだけ）。
+
 ### 音素DBタブ（段階1）
 - フォルダ・索引・書き出しメニュー、絞り込み、仮想スクロールの10列表。
 - 検索結果・並びは `db.search` と一致。★・非表示・別名・重複整理・Undo/Redo。
@@ -117,4 +129,5 @@ npm run build
 - 並べ替えに `確認済み` を追加しました（`db._order_terms` の11種に合わせるため）。
 - `db.duplicates` の返す行に `note` / `ms` がないため、サイドカー側で表示用の値を足しています。
 - 段階1の15メソッドは変更していません。段階2で追加したのは
-  `wave.open` / `wave.align` / `wave.save` / `wave.export_rpp` です。
+  `wave.open` / `wave.align` / `wave.save` / `wave.export_rpp`、段階3で追加したのは
+  `batch.run` です。

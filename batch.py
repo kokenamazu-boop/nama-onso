@@ -97,22 +97,40 @@ def existing_banks(folder: str) -> Dict[str, str]:
 
 def run_folder(folder: str, force: bool = False, limit: int = 0, dry_run: bool = False,
                lyrics_mode: str = "auto", model: str = "tifa-1.0-st",
-               aligner: Optional[Callable] = None, separator: str = "_") -> List[Dict]:
+               aligner: Optional[Callable] = None, separator: str = "_",
+               on_file: Optional[Callable[[int, int, str], None]] = None,
+               on_result: Optional[Callable[[int, int, Dict], None]] = None) -> List[Dict]:
+    """Align every WAV in ``folder``.
+
+    ``on_file(index, total, name)`` fires before a file is handled and
+    ``on_result(index, total, row)`` after its row is appended, so a GUI can
+    show per-file progress without knowing the loop. Both are optional and do
+    not affect the returned rows.
+    """
     files = sorted(f for f in os.listdir(folder) if f.lower().endswith(AUDIO_EXT))
     if limit > 0:
         files = files[:limit]
+    total = len(files)
     results: List[Dict] = []
     done = {} if force else existing_banks(folder)
-    for name in files:
+    for index, name in enumerate(files, start=1):
+        if on_file is not None:
+            on_file(index, total, name)
         wav = os.path.join(folder, name)
         out = core.default_bank_path(wav)
         lyrics = lyrics_for(wav, lyrics_mode, separator)
         row = {"file": name, "lyrics": lyrics, "units": 0, "pitch": 0,
                "status": "", "note": ""}
+
+        def finish() -> None:
+            results.append(row)
+            if on_result is not None:
+                on_result(index, total, row)
+
         if not force:
             if os.path.exists(out):
                 row["status"] = "既存のためスキップ"
-                results.append(row)
+                finish()
                 continue
             try:
                 digest = hashlib.sha256(open(wav, "rb").read()).hexdigest().lower()
@@ -122,24 +140,24 @@ def run_folder(folder: str, force: bool = False, limit: int = 0, dry_run: bool =
             if known:
                 row["status"] = "既存(同じ音声)のためスキップ"
                 row["note"] = "元: " + os.path.basename(known)
-                results.append(row)
+                finish()
                 continue
         if not lyrics:
             row["status"] = "歌詞なし"
-            results.append(row)
+            finish()
             continue
         if not any("\u3040" <= ch <= "\u30ff" for ch in lyrics):
             # Guards against "曲名_(Dry)" style tails being read as lyrics.
             row["status"] = "歌詞がかなでない"
-            results.append(row)
+            finish()
             continue
         if os.path.exists(out) and not force:
             row["status"] = "既存のためスキップ"
-            results.append(row)
+            finish()
             continue
         if dry_run:
             row["status"] = "予定"
-            results.append(row)
+            finish()
             continue
         try:
             info = process_one(wav, lyrics, model, aligner, separator)
@@ -149,7 +167,7 @@ def run_folder(folder: str, force: bool = False, limit: int = 0, dry_run: bool =
         except Exception as e:  # noqa: BLE001 - report and continue with the rest
             row["status"] = "失敗"
             row["note"] = str(e)
-        results.append(row)
+        finish()
     return results
 
 
