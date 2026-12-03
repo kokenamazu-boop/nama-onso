@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 
 import { startDrag } from "@crabnebula/tauri-plugin-drag";
 import { Table } from "../components/Table";
 import { ExportMenu } from "../components/ExportMenu";
+import { RecentFolders } from "../components/RecentFolders";
 import {
   DuplicatesDialog,
   ImportDialog,
@@ -17,6 +18,7 @@ import { chooseFolder, chooseSave } from "../lib/dialogs";
 import { basename, errorText, joinPath, rowKey, rowLabel, sortLabel } from "../lib/format";
 import { buildSearchParams, COLUMN_SORT, EMPTY_FILTERS, type Filters } from "../lib/search";
 import { clickSelection, selectedRows } from "../lib/selection";
+import { recordRecent } from "../lib/recent";
 import { flagsOf, groupFlagChanges } from "../lib/undo";
 import type {
   BuildResult,
@@ -148,6 +150,7 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
       setDbInfo(info);
       setFolder(info.folder);
       localStorage.setItem(FOLDER_KEY, info.folder);
+      recordRecent(localStorage, "db", info.folder);
       setUndoStack([]);
       setRedoStack([]);
       if (info.exists) {
@@ -195,6 +198,7 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
       });
       setFolder(info.folder);
       localStorage.setItem(FOLDER_KEY, info.folder);
+      recordRecent(localStorage, "db", info.folder);
       setUndoStack([]);
       setRedoStack([]);
       await runSearch();
@@ -864,6 +868,14 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
             }
           }}
           spellCheck={false}
+        />
+        <RecentFolders
+          role="db"
+          onPick={(path) => {
+            setFolder(path);
+            void openFolder(path);
+          }}
+          disabled={working}
         />
         <button className="btn" onClick={() => void pickFolder()} disabled={working}>
           参照

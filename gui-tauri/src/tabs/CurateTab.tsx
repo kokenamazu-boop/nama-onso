@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "../components/Modal";
+import { RecentFolders } from "../components/RecentFolders";
 import * as api from "../lib/api";
 import {
   CURATE_DEFAULT_NAME,
@@ -17,6 +18,7 @@ import {
 } from "../lib/curate";
 import { chooseFolder, chooseOto } from "../lib/dialogs";
 import { errorText, joinPath } from "../lib/format";
+import { recordRecent } from "../lib/recent";
 import type { CurateResult } from "../lib/types";
 
 const DB_FOLDER_KEY = "nama.onso.dbpilot.folder";
@@ -104,7 +106,10 @@ export default function CurateTab({ isActive }: CurateTabProps) {
 
   async function pickRoot() {
     const picked = await chooseFolder("WAVが入ったフォルダ");
-    if (picked) setRoot(picked);
+    if (picked) {
+      setRoot(picked);
+      recordRecent(localStorage, "curate.root", picked);
+    }
   }
 
   async function pickOto() {
@@ -114,7 +119,10 @@ export default function CurateTab({ isActive }: CurateTabProps) {
 
   async function pickOut() {
     const picked = await chooseFolder("選抜結果の出力フォルダ");
-    if (picked) setOut(picked);
+    if (picked) {
+      setOut(picked);
+      recordRecent(localStorage, "curate.out", picked);
+    }
   }
 
   function requestRun() {
@@ -142,6 +150,8 @@ export default function CurateTab({ isActive }: CurateTabProps) {
     setProgress(null);
     setLog(preparedLog());
     say("解析中…");
+    if (root.trim()) recordRecent(localStorage, "curate.root", root.trim());
+    if (out.trim()) recordRecent(localStorage, "curate.out", out.trim());
     try {
       const info = await api.call<CurateResult>("curate.run", {
         root: root.trim(),
@@ -219,6 +229,11 @@ export default function CurateTab({ isActive }: CurateTabProps) {
                 placeholder="WAVが入ったフォルダ"
                 disabled={working}
               />
+              <RecentFolders
+                role="curate.root"
+                onPick={(path) => setRoot(path)}
+                disabled={working}
+              />
               <button className="btn" onClick={() => void pickRoot()} disabled={working}>
                 参照
               </button>
@@ -247,6 +262,11 @@ export default function CurateTab({ isActive }: CurateTabProps) {
                 onChange={(event) => setOut(event.target.value)}
                 spellCheck={false}
                 placeholder="選抜結果の出力フォルダ"
+                disabled={working}
+              />
+              <RecentFolders
+                role="curate.out"
+                onPick={(path) => setOut(path)}
                 disabled={working}
               />
               <button className="btn" onClick={() => void pickOut()} disabled={working}>

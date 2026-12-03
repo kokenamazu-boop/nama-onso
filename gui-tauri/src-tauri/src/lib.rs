@@ -197,6 +197,13 @@ fn read_file_bytes(path: String) -> Result<tauri::ipc::Response, String> {
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+/// True when `path` is an existing folder. Used to hide stale entries from the
+/// recent-folder dropdowns without touching the sidecar.
+#[tauri::command]
+fn path_exists(path: String) -> bool {
+    !path.trim().is_empty() && PathBuf::from(&path).is_dir()
+}
+
 #[tauri::command]
 fn reveal_in_explorer(path: String) -> Result<(), String> {
     #[cfg(windows)]
@@ -505,6 +512,7 @@ pub fn run() {
             read_file_bytes,
             allow_media_path,
             open_path,
+            path_exists,
             reveal_in_explorer
         ])
         .setup(|app| {

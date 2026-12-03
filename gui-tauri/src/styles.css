@@ -333,6 +333,11 @@ button {
   max-width: 620px;
 }
 
+.recent-select {
+  flex: 0 1 auto;
+  max-width: 240px;
+}
+
 .top-spacer {
   flex: 0 0 6px;
 }

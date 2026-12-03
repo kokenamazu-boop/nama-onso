@@ -48,6 +48,11 @@ export async function readFileBytes(path: string): Promise<ArrayBuffer> {
   return data.slice().buffer as ArrayBuffer;
 }
 
+/** True when `path` is an existing folder (recent-folder candidates). */
+export function pathExists(path: string): Promise<boolean> {
+  return invoke("path_exists", { path });
+}
+
 export function revealInExplorer(path: string): Promise<void> {
   return invoke("reveal_in_explorer", { path });
 }

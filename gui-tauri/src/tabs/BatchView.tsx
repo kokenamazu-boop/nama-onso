@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Modal } from "../components/Modal";
+import { RecentFolders } from "../components/RecentFolders";
 import * as api from "../lib/api";
 import { batchProgressText, LYRICS_MODES, summarizeBatch, type BatchProgressInfo } from "../lib/batch";
 import { chooseFolder } from "../lib/dialogs";
 import { basename, errorText } from "../lib/format";
+import { recordRecent } from "../lib/recent";
 import type { BatchListResult, BatchRow, BatchRunResult } from "../lib/types";
 
 type Status = { text: string; error: boolean };
@@ -58,8 +60,12 @@ export function BatchView() {
 
   async function pickFolder() {
     const picked = await chooseFolder("一括処理するフォルダ");
-    if (!picked) return;
+    if (picked) await loadFolder(picked);
+  }
+
+  async function loadFolder(picked: string) {
     setFolder(picked);
+    recordRecent(localStorage, "batch", picked);
     setFiles([]);
     setResults(null);
     setReport("");
@@ -134,6 +140,7 @@ export function BatchView() {
         <span className="batch-folder" title={folder}>
           {folder || "フォルダ未選択"}
         </span>
+        <RecentFolders role="batch" onPick={(path) => void loadFolder(path)} disabled={busy} />
         <label className="field">
           <span>歌詞</span>
           <select
