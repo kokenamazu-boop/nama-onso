@@ -21,6 +21,9 @@ permissions:
   - action: edit
     resource: "sidecar/*"
     effect: allow
+  - action: edit
+    resource: "core.py"
+    effect: allow
   - action: shell
     resource: "*"
     effect: deny
