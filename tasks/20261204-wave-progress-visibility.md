@@ -1,6 +1,6 @@
 # タスク：再生済み区間の波形が見えなくなる問題の修正
 
-ステータス：TODO
+ステータス：DONE
 対象：gui-tauri/（波形表示まわり）
 ブランチ：main
 
@@ -38,3 +38,29 @@
 - コマンドは1行に1つずつ書くこと（連結・パイプは使わない）
 - 実機の見た目そのものは名雪が再確認する。ここでは設定値と描画の
   仕組みの側から原因を確定させること
+
+## 結果
+
+### 原因
+`gui-tauri/src/components/WaveView.tsx` の WaveSurfer 生成オプションで
+`progressColor: "transparent"` を指定していた。wavesurfer は再生済み区間を
+progressColor で描き直すため、透明指定では再生が通過した範囲の波形だけが
+消えていた。消えた範囲が再生済み区間と一致する症状と整合する。
+
+### 変更
+- `WaveView.tsx` の `palette()` に再生済み色 `progress` を追加
+  - ダーク: `#c3d6d1`（base `#93aaa5` より明るく）
+  - ライト: `#3f4f4a`（base `#647570` より濃く）
+- `progressColor: "transparent"` → `palette(theme).progress` に変更
+- テーマ切替時の `setOptions` でも `progressColor` を更新するようにした
+
+これで再生前（waveColor）と再生済み（progressColor）で色が変わるだけで、
+波形は両方とも描画され続ける。ライト／ダークとも背景とのコントラストを
+確保している。
+
+### 確認
+- `npm test`: PASS（4 files / 20 tests）
+- `npm run build`: PASS
+- `npm run tauri build`: PASS（`src-tauri/target/release/nama-onso-db.exe`）
+- `python selftest.py`: PASS
+- 実機での見た目は未確認（名雪が再確認）。コード上の原因と設定値の確認まで。

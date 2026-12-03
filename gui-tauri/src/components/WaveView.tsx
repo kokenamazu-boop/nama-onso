@@ -52,6 +52,7 @@ function palette(theme: Theme) {
   if (theme === "dark") {
     return {
       wave: "#93aaa5",
+      progress: "#c3d6d1",
       grid: "rgba(232,237,243,0.09)",
       label: "#9a958c",
       checked: "rgba(76,195,138,0.22)",
@@ -64,6 +65,7 @@ function palette(theme: Theme) {
   }
   return {
     wave: "#647570",
+    progress: "#3f4f4a",
     grid: "rgba(46,45,41,0.10)",
     label: "#8a857b",
     checked: "rgba(47,143,78,0.18)",
@@ -258,7 +260,7 @@ export const WaveView = forwardRef<WaveHandle, WaveViewProps>(function WaveView(
       duration: facts.seconds,
       height: "auto",
       waveColor: palette(theme).wave,
-      progressColor: "transparent",
+      progressColor: palette(theme).progress,
       cursorColor: "transparent",
       cursorWidth: 0,
       interact: false,
@@ -344,7 +346,12 @@ export const WaveView = forwardRef<WaveHandle, WaveViewProps>(function WaveView(
 
   useEffect(() => {
     const ws = wsRef.current;
-    if (ws) ws.setOptions({ waveColor: palette(theme).wave });
+    if (ws) {
+      ws.setOptions({
+        waveColor: palette(theme).wave,
+        progressColor: palette(theme).progress,
+      });
+    }
   }, [theme]);
 
   // Keep the view span on window resize.
