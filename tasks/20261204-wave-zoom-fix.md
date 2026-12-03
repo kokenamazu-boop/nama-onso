@@ -1,6 +1,6 @@
 # タスク：波形タブのズーム時表示バグと境界ドラッグの修正
 
-ステータス：TODO（再開待ち：権限は解消済み。下の「結果」に原因と修正案が記録されているので、その差分の適用から再開し、完了条件の確認まで進めること）
+ステータス：DONE
 対象：gui-tauri/（必要なら sidecar/onso_sidecar.py の wave.open 返却内容まで）
 ブランチ：main
 
@@ -115,3 +115,35 @@ peaks の配列長・バケット秒対応、Regions の重なりは原因では
 `gui-tauri/**` への edit / write を拒否する。修正は `gui-tauri/` のため
 実施できず、ビルド・Check・commit は未実行。権限に `gui-tauri/*` の
 edit allow を追加すれば、上記差分の適用から再開できる。
+
+## 結果（2026-12-04、再実行）
+
+### 変更
+
+- `gui-tauri/src/components/WaveView.tsx` の wavesurfer `scroll` ハンドラを修正。
+  - 第1引数を「スクロールのピクセル数」として `pixels / pxPerSecond` していたのを、
+    実際の型どおり `visibleStartTime`（表示開始**秒**）としてそのまま `view.start` に
+    クランプして入れる形に変更。
+  - これで波形（wavesurfer の minPxPerSec／スクロール）・プレイヘッド・自前オーバーレイ
+    （帯・境界・選択枠・グリッド）・`timeAt()` が同じ「表示開始秒」を共有する。
+- 型定義で確認：`gui-tauri/node_modules/wavesurfer.js/dist/wavesurfer.d.ts:146`
+  は `scroll: [visibleStartTime: number, visibleEndTime: number, scrollLeft: number, scrollRight: number];`。
+- 上記以外は無変更（core.py / db.py / export_audio.py / gui.py / sidecar は触っていない）。
+
+### 確認結果
+
+- `npm test`（gui-tauri）：PASS（4ファイル / 20テスト）
+- `npm run build`（gui-tauri、tsc + vite）：PASS
+- `npm run tauri build`（gui-tauri）：PASS
+  （`target/release/nama-onso-db.exe` を生成。成果物は未コミット）
+- `python selftest.py`（リポジトリ直下）：PASS
+
+### 未確認
+
+- GUI を実際に起動しての目視確認（8.80秒 WAV での再現手順 A/B）は、
+  このセッションでは行っていない。修正は型定義とコードの換算一致に基づく。
+- 実素材での再生位置一致・5px 掴みの体感確認は未実施。
+
+### ステータス
+
+- DONE

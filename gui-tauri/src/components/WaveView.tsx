@@ -284,12 +284,12 @@ export const WaveView = forwardRef<WaveHandle, WaveViewProps>(function WaveView(
       setReady(true);
       setPlayhead(ws.getCurrentTime());
     });
-    const removeScroll = ws.on("scroll", (pixels) => {
+    // wavesurfer: scroll = [visibleStartTime(秒), visibleEndTime, scrollLeft, scrollRight]
+    const removeScroll = ws.on("scroll", (visibleStartTime) => {
       const current = viewRef.current;
-      const pxPerSecond = current.width / Math.max(1e-9, current.span);
       const next = {
         ...current,
-        start: clamp(pixels / pxPerSecond, 0, Math.max(0, facts.seconds - current.span)),
+        start: clamp(visibleStartTime, 0, Math.max(0, facts.seconds - current.span)),
       };
       viewRef.current = next;
       setView(next);
