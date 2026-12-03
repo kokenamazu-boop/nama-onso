@@ -1,6 +1,6 @@
 # タスク：新 GUI をスタートメニューに登録する
 
-ステータス：TODO
+ステータス：DONE
 対象：PC のスタートメニュー（リポジトリ外の変更はショートカット作成のみ）
 ブランチ：main
 
@@ -34,3 +34,15 @@
 ## 注意
 - コマンドは1行に1つずつ書くこと（連結・パイプは使わない）
 - スタートメニューに実際に表示されるかの最終確認は名雪が行う
+
+## 結果
+
+- リンク先 exe の実在確認：`D:\nama-jinriki-prep\gui-tauri\src-tauri\target\release\nama-onso-db.exe` が存在（約 10,046,976 バイト）することを確認してから作成
+- 作成方法：Python から `subprocess` 経由で `powershell -Command` の `WScript.Shell` を呼び出して作成（`win32com` は未インストールのため使用せず）
+- 作成先：`C:\Users\KOKEn\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Nama Onso.lnk`
+- 作成後の読み戻し確認（PASS）：
+  - `.lnk` が存在：True
+  - TargetPath：`D:\nama-jinriki-prep\gui-tauri\src-tauri\target\release\nama-onso-db.exe`
+  - WorkingDirectory：`D:\nama-jinriki-prep\gui-tauri\src-tauri\target\release`
+- リポジトリ側の変更はこのタスクファイルの追記のみ（コードは変更していない）
+- スタートメニューへの実際の表示確認は名雪が行う（未確認）
