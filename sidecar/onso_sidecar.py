@@ -22,6 +22,8 @@ Deliberate extensions over the spec table (all optional, result-only):
 * ``wave.align`` runs in a worker thread and emits ``align`` / ``pitch`` progress.
 * ``batch.run`` runs ``batch.run_folder`` in a worker thread and emits one
   ``batch`` progress event per file (start / done).
+* ``curate.run`` runs ``curate.run`` in a worker thread and emits one
+  ``curate`` progress event per analysed WAV (``done`` / ``total`` / ``name``).
 """
 from __future__ import annotations
 
@@ -40,6 +42,7 @@ if ROOT not in sys.path:
 
 import batch  # noqa: E402
 import core  # noqa: E402
+import curate  # noqa: E402
 import db  # noqa: E402
 
 PREVIEW_DIR = os.path.join(tempfile.gettempdir(), "nama_phoneme_preview")
@@ -563,6 +566,63 @@ class Sidecar:
             "lyrics_mode": lyrics_mode,
         }
 
+    # -------------------------------------------------------------- curate
+    def curate_run(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Stage 3 take curator (``curate.py`` unchanged).
+
+        Parameters mirror the tkinter window: ``root`` / ``out`` / ``oto`` /
+        ``fix`` / ``force`` / ``mode`` / ``split_note`` / ``write_prefix_map`` /
+        ``name`` / ``author``. The return keeps the manifest and rerecord list;
+        the per-take lists stay in the files on disk (``out``).
+        """
+        root = str(params.get("root") or "").strip()
+        out = str(params.get("out") or "").strip()
+        if not root:
+            raise ValueError("元のWAVフォルダを選んでください。")
+        if not out:
+            raise ValueError("出力先フォルダを選んでください。")
+        if not os.path.isdir(root):
+            raise ValueError(f"フォルダがありません: {root}")
+        mode = str(params.get("mode") or "two_take")
+        if mode not in curate.MODES:
+            raise ValueError(f"モードが不明です: {mode}")
+        cfg = curate.Config(
+            mode=mode,
+            split_note=str(params.get("split_note") or curate.DEFAULT_SPLIT),
+            write_prefix_map=bool(params.get("write_prefix_map", True)),
+            name=str(params.get("name") or "").strip() or "Nama Onso",
+            author=str(params.get("author") or ""),
+        )
+        oto = str(params.get("oto") or "").strip()
+        fix = bool(params.get("fix"))
+        force = bool(params.get("force"))
+
+        outcome: Dict[str, Any] = {}
+        failure: List[BaseException] = []
+
+        def work() -> None:
+            try:
+                def on_progress(done: int, total: int, name: str) -> None:
+                    progress(phase="curate", done=done, total=total, name=name)
+
+                outcome["value"] = curate.run(
+                    root, out, cfg, oto=oto, fix=fix, force=force, progress=on_progress,
+                )
+            except BaseException as exc:  # noqa: BLE001 - forward to the response
+                failure.append(exc)
+
+        worker = threading.Thread(target=work, name="curate-run", daemon=True)
+        worker.start()
+        worker.join()
+        if failure:
+            raise failure[0]
+        result = outcome["value"]
+        return {
+            "out": result["out"],
+            "manifest": result["manifest"],
+            "rerecords": result["rerecords"],
+        }
+
     # -------------------------------------------------------------- dispatch
     def dispatch(self, method: str, params: Dict[str, Any]) -> Any:
         handler = {
@@ -586,6 +646,7 @@ class Sidecar:
             "wave.save": self.wave_save,
             "wave.export_rpp": self.wave_export_rpp,
             "batch.run": self.batch_run,
+            "curate.run": self.curate_run,
         }.get(method)
         if handler is None:
             raise ValueError(f"unknown method: {method}")

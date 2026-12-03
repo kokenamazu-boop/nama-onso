@@ -12,9 +12,10 @@ export type ProgressData = {
   folder?: string;
   index?: number;
   total?: number;
-  done?: boolean;
+  done?: boolean | number;
   stage?: string;
   file?: string;
+  name?: string;
   status?: string;
 };
 
@@ -49,6 +50,11 @@ export async function readFileBytes(path: string): Promise<ArrayBuffer> {
 
 export function revealInExplorer(path: string): Promise<void> {
   return invoke("reveal_in_explorer", { path });
+}
+
+/** Open a folder or file with the OS default handler. */
+export function openPath(path: string): Promise<void> {
+  return invoke("open_path", { path });
 }
 
 /** Allow the opened WAV through Tauri's asset protocol (streaming playback). */

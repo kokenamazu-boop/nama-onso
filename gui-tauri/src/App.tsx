@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import CurateTab from "./tabs/CurateTab";
 import DbTab from "./tabs/DbTab";
 import WaveTab from "./tabs/WaveTab";
 import type { Theme, WaveOpenRequest } from "./lib/types";
@@ -83,10 +84,7 @@ export default function App() {
           <DbTab isActive={tab === "db"} onOpenWave={openInWave} />
         </div>
         <div className="tab-host" hidden={tab !== "curate"}>
-          <section className="placeholder-pane">
-            <h1>音素の選抜</h1>
-            <p>選抜窓の中身は段階3で移植します。ここはタブの置き場だけ確保しています。</p>
-          </section>
+          <CurateTab isActive={tab === "curate"} />
         </div>
       </main>
     </div>

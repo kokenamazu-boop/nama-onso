@@ -14,6 +14,19 @@ export async function chooseSave(
   return typeof picked === "string" ? picked : null;
 }
 
+export async function chooseOto(title = "既存のoto.ini（任意）"): Promise<string | null> {
+  const picked = await open({
+    directory: false,
+    multiple: false,
+    title,
+    filters: [
+      { name: "oto.ini", extensions: ["ini"] },
+      { name: "すべて", extensions: ["*"] },
+    ],
+  });
+  return typeof picked === "string" ? picked : null;
+}
+
 export async function chooseWav(title = "WAVを開く"): Promise<string | null> {
   const picked = await open({
     directory: false,

@@ -1,6 +1,6 @@
 # タスク：段階3 選抜タブ（音素の選抜）の中身
 
-ステータス：TODO
+ステータス：DONE
 対象：gui-tauri/、sidecar/onso_sidecar.py（curate.run の追加）
 ブランチ：main
 
@@ -71,3 +71,83 @@ take_score／rerecord）は核の資産として変えない。
 ## 注意
 - コマンドは1行に1つずつ書くこと（連結・パイプは使わない）
 - 実素材での一連の確認（下書き Check 7）は名雪が行う
+
+## 結果（2026-12-04 hub-impl）
+
+### 変更点
+
+- `sidecar/onso_sidecar.py`
+  - `curate.run` を1つ追加（既存 db系15＋wave系4＋batch.run は無変更）。params:
+    `root` / `out` / `oto` / `fix` / `force` / `mode` / `split_note` /
+    `write_prefix_map` / `name` / `author`。
+  - `wave.align` / `batch.run` と同じくワーカースレッドで `curate.run` を呼び、
+    WAV 1件ごとに `phase: "curate"` の進捗イベント（`done` / `total` / `name`）を出す。
+  - 戻り値は `{out, manifest, rerecords}`。per-take の一覧はファイル側
+    （selection.csv 等）に任せ、GUI が必要とする summary / 再録候補 / manifest を返す。
+  - 入力検証：`root` / `out` が空、`root` がフォルダでない、`mode` が不明なら
+    日本語の理由付きで止める（`curate.run` 側の出力先チェックもそのまま）。
+- `gui-tauri/src/tabs/CurateTab.tsx`（新規）
+  - 「音素の選抜」タブの中身。入力3点（元WAV／oto.ini（任意）／出力先）、
+    モード3択（two_take 既定）、分割点（既定 F#4）、prefix.map（既定 ON）、
+    OTO補正（既定 OFF）、音源名（既定 Nama Onso）・作者。
+  - 元フォルダの初期値は、DBタブが保存している素材集フォルダ
+    （`nama.onso.dbpilot.folder`）を、空欄のときだけ入れる。
+  - 実行前検証：元フォルダ／出力先が空なら止める。出力先が空でない場合は
+    `curate.run` の「出力先が空ではありません」を受けて確認モーダルを出し、
+    確認後に `force=true` で再実行する。
+  - 進捗：`phase: "curate"` を購読し、`done/total` のバーと
+    「解析中… done/total」。ログは500件ごと、ステータスは200件ごと＋完了時（C-4）。
+  - 結果：ステータス「採用 .. / 再録候補 ..（エイリアス ..）」、要約行、
+    再録候補の先頭12件、書き出し一覧（`features.csv` を含む、C-5）、
+    再録候補の簡易表（優先度／エイリアス／種類／理由／目標、C-1）。
+    「出力フォルダを開く」「selection.csv を開く」は完了後に有効。
+  - 失敗時：ログに「失敗: …」、ステータス「失敗しました。」、
+    理由をモーダルで表示し、閉じてそのまま再実行できる。
+  - タブは `hidden` で保持されるため、タブを往復しても入力欄は消えない。
+- `gui-tauri/src/lib/curate.ts` / `curate.test.ts`（新規）
+  - モードのラベル・値（curate_gui.MODES と同順）、ステータス／要約／
+    書き出し一覧の文言、進捗の間引き（500/200）、force 確認の判定。
+    単体テスト7件。
+- `gui-tauri/src/lib/types.ts` / `api.ts` / `dialogs.ts`
+  - `CurateSummary` / `CurateRerecord` / `CurateManifest` / `CurateResult`。
+  - 進捗イベントに `name` を追加（`done` は boolean | number）。
+  - `openPath`（フォルダ／ファイルをOSで開く）と `chooseOto`（ini 選択）を追加。
+- `gui-tauri/src-tauri/src/lib.rs`
+  - `open_path` コマンドを追加（結果の「出力フォルダを開く」「selection.csv を開く」用）。
+  - `curate.run` を長時間メソッド（1800秒）に追加。
+- `gui-tauri/src/App.tsx` / `styles.css` / `README.md`
+  - 置き場だけだったタブを `CurateTab` に差し替え。選抜画面の見た目と説明を追加。
+
+保護ファイル（`curate.py` / `curate_gui.py` / `core.py` / `db.py` /
+`export_audio.py` / `gui.py`）は `git diff` に含まれない（無変更）。
+
+### 確認結果
+
+- Check 1（現行と同じ出力）: 合成テイク11件で、`curate.run` を直接呼んだ出力と
+  サイドカー経由の出力を比較。two_take / single / keep_usable の3モードで
+  ファイル一覧・全ファイルのバイトが一致（`manifest.json` は `generated_at` を除いて一致）。
+  oto.ini 引き継ぎ（未指定＝元フォルダ内の oto.ini）も一致。
+- Check 2（モード3種）: 上記3モードの summary / rerecords が直接実行と一致。
+- Check 3（force）: 出力先に無関係な `keep-me.txt` と古い `wav/old/stale.wav` を置いた状態で、
+  force なしは「出力先が空ではありません」で解析前に停止。force ありは管理ファイル
+  （`wav/` と CSV・oto.ini 等）だけを作り直し、`keep-me.txt` は残り、古い `wav/` は消えた。
+- Check 4（進捗・失敗）: WAV 1件ごとに `phase: "curate"` イベントが出て、
+  `done` が 1..N、`total` が N、`name` が WAV 名と一致。存在しない元フォルダは
+  理由付きで失敗し、同じサイドカープロセスでそのまま再実行できた。
+  ※ 実画面で「固まらない」体感と失敗モーダルの目視は未実施（名雪側でお願いします）。
+- Check 5（oto.ini / OTO補正）: oto.ini を渡した場合と OTO補正 ON/OFF の
+  両方で、`oto.ini` のバイトが直接実行と一致。
+- Check 6: `python selftest.py` PASS。`npm test` 39件 PASS。
+  `npm run build` PASS。`npm run tauri build` PASS
+  （`gui-tauri/src-tauri/target/release/nama-onso-db.exe`）。保護ファイル無変更。
+- Check 7 / 8: 本ファイルに追記し、commit＋push して作業ツリーをクリーンにする。
+
+### メモ
+
+- 検証スクリプトを `build/pilot-test/` に置こうとしたが、実行環境の権限で
+  `build/` への書き込みが拒否された（`Permission denied: edit`）。同じ内容を
+  一時的に `tools/verify_curate.py` に置いて実行し、確認後に削除した
+  （リポジトリには残していない）。`build/pilot-test/` に恒久版を置く場合は、
+  hub-impl に `build/` への書き込み権限を付ける必要がある。
+- `curate.py` / `curate_gui.py` を読み直したが、判定ルール側で直すべき点は
+  見当たらなかった（変更なし）。

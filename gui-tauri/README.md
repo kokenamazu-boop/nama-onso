@@ -1,4 +1,4 @@
-# なま音素 GUI 試作（段階1 DB窓＋段階2 波形窓＋段階3 一括処理）
+# なま音素 GUI 試作（段階1 DB窓＋段階2 波形窓＋段階3 一括処理／音素の選抜）
 
 `nama-onso-db-pilot-spec-20261114.md`（段階1）と
 `nama-onso-waveform-stage2-spec-20261115.md`（段階2）を、既存の tkinter 版とは
@@ -13,13 +13,14 @@ gui-tauri/
     tabs/DbTab.tsx     段階1の音素DB窓（既存タブ）
     tabs/WaveTab.tsx   段階2の波形窓（メイン）
     tabs/BatchView.tsx 段階3のフォルダ一括処理（波形タブ内のサブビュー）
+    tabs/CurateTab.tsx 段階3の音素の選抜（独立タブ）
     components/WaveView.tsx  wavesurfer.js の波形・リージョン・操作
   src-tauri/           Tauri 2：窓・ダイアログ・サイドカー・音声のasset許可
 sidecar/
   onso_sidecar.py      stdin/stdout の JSON Lines サーバー
 ```
 
-1窓のタブ構成です（U-4）：**波形 / 音素DB / 音素の選抜（置き場のみ）**。
+1窓のタブ構成です（U-4）：**波形 / 音素DB / 音素の選抜**。
 Rust はサイドカーの起動・終了、JSON の往復、ダイアログ、ドラッグ、asset protocol の
 許可だけを担当します。検索・整列・保存・書き出しのロジックはサイドカー（＝既存の
 Python 関数）側です。
@@ -80,6 +81,18 @@ Python の場所は `NAMA_ONSO_PYTHON`、スクリプトは `NAMA_ONSO_SIDECAR` 
   `batch-report.tsv`（`batch.write_report` の出力そのまま）を表示する。
 - 一覧は同じ `batch.run` の `list_only` を使う（追加メソッドは `batch.run` の1つだけ）。
 
+### 音素の選抜タブ（段階3）
+- 現行の選抜窓（`curate_gui.py`）をタブへ移植。判定ルールは `curate.py` のまま。
+- 入力3点（元のWAV／oto.ini（任意）／出力先）、モード3択、分割点、prefix.map、
+  OTO補正、音源名・作者。元フォルダの初期値は、素材集が開かれていればそのフォルダ。
+- 出力先にファイルがあるときは、実行前に「管理ファイルだけ消して作り直す」確認を出す。
+- 実行はサイドカーの `curate.run`（スレッド＋`phase: "curate"` の進捗イベント、
+  `done` / `total` / `name`）。ログは500件ごと、ステータスは200件ごとに更新（C-4）。
+- 結果はステータス＋テキストログ＋再録候補の簡易表（C-1）。書き出し一覧には
+  `features.csv` も含める（C-5）。「出力フォルダを開く」「selection.csv を開く」は完了後に有効。
+- 閾値の詳細設定・設定ファイル読み込み・試聴／手動差し替えは GUI に出さない（C-2 / C-3）。
+- タブを切り替えても入力欄は保持する。
+
 ### 音素DBタブ（段階1）
 - フォルダ・索引・書き出しメニュー、絞り込み、仮想スクロールの10列表。
 - 検索結果・並びは `db.search` と一致。★・非表示・別名・重複整理・Undo/Redo。
@@ -130,4 +143,4 @@ npm run build
 - `db.duplicates` の返す行に `note` / `ms` がないため、サイドカー側で表示用の値を足しています。
 - 段階1の15メソッドは変更していません。段階2で追加したのは
   `wave.open` / `wave.align` / `wave.save` / `wave.export_rpp`、段階3で追加したのは
-  `batch.run` です。
+  `batch.run` と `curate.run` です。

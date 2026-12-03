@@ -217,6 +217,27 @@ fn reveal_in_explorer(path: String) -> Result<(), String> {
 
 /// Allow just the WAV the user opened to be streamed through Tauri's asset
 /// protocol (HTMLAudioElement). The config scope starts empty.
+/// Open a folder or file with the OS default handler (curate result buttons).
+#[tauri::command]
+fn open_path(path: String) -> Result<(), String> {
+    if path.trim().is_empty() || !PathBuf::from(&path).exists() {
+        return Err("開くものが見つかりません。".to_string());
+    }
+    #[cfg(windows)]
+    {
+        Command::new("explorer")
+            .arg(&path)
+            .spawn()
+            .map_err(|error| format!("開けません: {error}"))?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        Err("フォルダやファイルを開くのは Windows のみです。".to_string())
+    }
+}
+
 #[tauri::command]
 fn allow_media_path(app: AppHandle, path: String) -> Result<(), String> {
     let candidate = PathBuf::from(&path);
@@ -448,7 +469,8 @@ async fn sidecar_call(
         || method == "db.duplicates"
         || method == "wave.align"
         || method == "wave.open"
-        || method == "batch.run";
+        || method == "batch.run"
+        || method == "curate.run";
     let timeout = if long_running {
         Duration::from_secs(1800)
     } else {
@@ -482,6 +504,7 @@ pub fn run() {
             startup_wav,
             read_file_bytes,
             allow_media_path,
+            open_path,
             reveal_in_explorer
         ])
         .setup(|app| {

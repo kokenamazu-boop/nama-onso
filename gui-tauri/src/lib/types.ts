@@ -231,4 +231,42 @@ export type BatchRunResult = {
   lyrics_mode: string;
 };
 
+// ----------------------------------------------------------------- curate
+export type CurateSummary = {
+  takes: number;
+  aliases: number;
+  selected: number;
+  rejected: number;
+  rerecord: number;
+  wavs_written: number;
+};
+
+export type CurateRerecord = {
+  alias: string;
+  priority: string;
+  kind: string;
+  best_wav: string;
+  jump_db: number | null;
+  prevoicing_ms: number | null;
+  voice_bar_ms: number | null;
+  vowel_ms: number | null;
+  reason: string;
+  target: string;
+};
+
+export type CurateManifest = {
+  schema_version: number;
+  generated_at: string;
+  source: string;
+  settings: Record<string, unknown>;
+  summary: CurateSummary;
+  aliases: unknown[];
+};
+
+export type CurateResult = {
+  out: string;
+  manifest: CurateManifest;
+  rerecords: CurateRerecord[];
+};
+
 export type Theme = "light" | "dark";
