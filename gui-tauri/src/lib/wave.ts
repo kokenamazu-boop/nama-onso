@@ -89,6 +89,26 @@ export function pitchText(pitches: PitchData[], index: number): string {
   return hz ? `${hz.toFixed(1)}Hz` : "---";
 }
 
+/** Fold the next candidate into this one: name/start stay, end and phonemes extend. */
+export function mergeWithNext(units: Unit[], index: number): Unit[] | null {
+  if (index < 0 || index + 1 >= units.length) return null;
+  const head = units[index];
+  const tail = units[index + 1];
+  const startsOk =
+    head.phoneme_starts.length === head.phonemes.length &&
+    tail.phoneme_starts.length === tail.phonemes.length;
+  const merged: Unit = {
+    ...head,
+    end: Math.max(head.end, tail.end),
+    phonemes: [...head.phonemes, ...tail.phonemes],
+    phoneme_starts: startsOk
+      ? [...head.phoneme_starts, ...tail.phoneme_starts]
+      : [],
+    confidence: "checked",
+  };
+  return [...units.slice(0, index), merged, ...units.slice(index + 2)];
+}
+
 export function requestedUnitIndex(units: Unit[], request: WaveOpenRequest): number {
   if (!units.length) return -1;
   if (request.unit_id) {

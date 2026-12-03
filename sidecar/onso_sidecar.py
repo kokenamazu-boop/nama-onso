@@ -477,7 +477,12 @@ class Sidecar:
             raise ValueError("保存するものがありません。先に音素を割り当ててください。")
         units = [_unit_from(item) for item in items]
         lyrics = str(params.get("lyrics") or "")
-        pitches = self.wave_pitches if len(self.wave_pitches) == len(units) else [None] * len(units)
+        if len(self.wave_pitches) == len(units):
+            pitches = self.wave_pitches
+        else:
+            # A merge in the GUI changes the count; recompute rather than drop every pitch.
+            pitches = [core.unit_pitch(facts, unit) for unit in units]
+            self.wave_pitches = pitches
         bank = core.make_voicebank(facts, units, lyrics, self.wave_model, pitches, song=self.wave_song)
         core.save_voicebank(self.wave_bank_path, bank)
         self.wave_lyrics = lyrics

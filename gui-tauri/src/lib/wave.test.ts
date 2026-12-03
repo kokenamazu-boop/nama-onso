@@ -4,6 +4,7 @@ import {
   clampStart,
   flattenPeaks,
   fmtTime,
+  mergeWithNext,
   nearestEdge,
   niceStep,
   pendingCount,
@@ -60,6 +61,35 @@ describe("view helpers", () => {
 
   it("counts pending units", () => {
     expect(pendingCount([unit(0, 1), { ...unit(1, 2), confidence: "checked" }])).toBe(1);
+  });
+});
+
+describe("mergeWithNext", () => {
+  it("keeps the first name and extends end/phonemes", () => {
+    const a: Unit = { ...unit(0, 0.2, "な"), phonemes: ["n", "a"], phoneme_starts: [0, 0.1] };
+    const b: Unit = { ...unit(0.2, 0.3, "な"), phonemes: ["a"], phoneme_starts: [0.2] };
+    const out = mergeWithNext([a, b], 0);
+    expect(out).not.toBeNull();
+    expect(out).toHaveLength(1);
+    expect(out![0].name).toBe("な");
+    expect(out![0].end).toBeCloseTo(0.3, 6);
+    expect(out![0].phonemes).toEqual(["n", "a", "a"]);
+    expect(out![0].phoneme_starts).toEqual([0, 0.1, 0.2]);
+    expect(out![0].confidence).toBe("checked");
+  });
+
+  it("returns null on the last candidate", () => {
+    expect(mergeWithNext([unit(0, 1)], 0)).toBeNull();
+    expect(mergeWithNext([unit(0, 1), unit(1, 2)], 1)).toBeNull();
+    expect(mergeWithNext([], 0)).toBeNull();
+  });
+
+  it("drops inner timings only when either side is incomplete", () => {
+    const a: Unit = { ...unit(0, 0.2, "な"), phonemes: ["n", "a"], phoneme_starts: [] };
+    const b: Unit = { ...unit(0.2, 0.3, "な"), phonemes: ["a"], phoneme_starts: [0.2] };
+    const out = mergeWithNext([a, b], 0);
+    expect(out![0].phonemes).toEqual(["n", "a", "a"]);
+    expect(out![0].phoneme_starts).toEqual([]);
   });
 });
 

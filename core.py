@@ -371,9 +371,19 @@ def align_names(units: Sequence["Unit"], lyrics: str, skip_cost: float = 2.0,
     (っ↔cl, ん↔N). Unmatched units get the previous name (long vowel) or "".
     Returns (names, matched_ratio).
     """
+    names, ratio, _paired = align_names_detail(units, lyrics, skip_cost, mismatch_cost)
+    return names, ratio
+
+
+def align_names_detail(units: Sequence["Unit"], lyrics: str, skip_cost: float = 2.0,
+                       mismatch_cost: float = 3.0) -> Tuple[List[str], float, List[bool]]:
+    """align_names plus a per-unit flag: True when the unit matched a mora.
+
+    A False flag is a unit with no mora of its own (an over-split candidate).
+    """
     mora = split_mora(lyrics)
     if not units or not mora:
-        return [], 0.0
+        return [], 0.0, [False] * len(units)
     n, m = len(units), len(mora)
     unit_vowel = []
     unit_cons = []
@@ -424,8 +434,9 @@ def align_names(units: Sequence["Unit"], lyrics: str, skip_cost: float = 2.0,
                 cost[i][j + 1] = here + skip_cost
                 back[i][j + 1] = (i, j, False)
     if cost[n][m] == inf:
-        return [], 0.0
+        return [], 0.0, [False] * n
     names = [""] * n
+    paired_flags = [False] * n
     matched = 0
     i, j = n, m
     while i > 0 and j >= 0:
@@ -435,13 +446,14 @@ def align_names(units: Sequence["Unit"], lyrics: str, skip_cost: float = 2.0,
         pi, pj, paired = step
         if paired:
             names[pi] = mora[pj]
+            paired_flags[pi] = True
             matched += 1
         i, j = pi, pj
     # A unit with no mora continues the previous vowel, so reuse that name.
     for k in range(1, n):
         if not names[k] and names[k - 1]:
             names[k] = names[k - 1]
-    return names, matched / float(n)
+    return names, matched / float(n), paired_flags
 
 
 def name_units(units: Sequence[Unit], lyrics: str) -> Tuple[List[Unit], str]:
@@ -454,13 +466,35 @@ def name_units(units: Sequence[Unit], lyrics: str) -> Tuple[List[Unit], str]:
             n.name = m
             out.append(n)
         return out, ""
-    names, ratio = align_names(units, lyrics)
+    names, ratio, paired = align_names_detail(units, lyrics)
     if ratio >= 0.8:
-        for n, u in zip(names, units):
+        # An over-split candidate (more units than mora) has no mora of its own.
+        # Folding it into the previous unit keeps the candidate count and names
+        # equal to the lyrics instead of repeating the previous name.
+        fold = len(units) > len(mora)
+        folded = 0
+        for index, u in enumerate(units):
+            if fold and index > 0 and not paired[index] and out:
+                prev = out[-1]
+                prev_end = max(prev.end, u.end)
+                old_count = len(prev.phonemes)
+                prev_phonemes = list(prev.phonemes) + list(u.phonemes)
+                if (len(prev.phoneme_starts) == old_count
+                        and len(u.phoneme_starts) == len(u.phonemes)):
+                    prev.phoneme_starts = list(prev.phoneme_starts) + list(u.phoneme_starts)
+                else:
+                    prev.phoneme_starts = []
+                prev.phonemes = prev_phonemes
+                prev.end = prev_end
+                folded += 1
+                continue
             c = copy_unit(u)
-            c.name = n or u.name
+            c.name = names[index] or u.name
             out.append(c)
-        return out, f"モーラ数が合わないため位置合わせで命名（一致 {ratio * 100:.0f}%）"
+        note = f"モーラ数が合わないため位置合わせで命名（一致 {ratio * 100:.0f}%）"
+        if folded:
+            note += f"・余り {folded} 件を前の候補に合体"
+        return out, note
     return list(units), f"モーラ数が合いません（歌詞 {len(mora)} / 推定 {len(units)}）。名前は音素のままです。"
 
 

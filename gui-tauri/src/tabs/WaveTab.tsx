@@ -9,6 +9,7 @@ import {
   clampEnd,
   clampStart,
   cloneUnits,
+  mergeWithNext,
   pendingCount,
   pitchText,
   requestedUnitIndex,
@@ -90,6 +91,7 @@ export default function WaveTab({ isActive, request, theme }: WaveTabProps) {
   const working = busy !== null;
   const pending = pendingCount(units);
   const current = selected >= 0 ? units[selected] : null;
+  const pitchList = pitches.length === units.length ? pitches : [];
   const visible = units
     .map((_unit, index) => index)
     .filter((index) => !onlyPending || units[index].confidence !== "checked");
@@ -393,6 +395,16 @@ export default function WaveTab({ isActive, request, theme }: WaveTabProps) {
     setRenameOpen(false);
   }
 
+  function mergeNext() {
+    const index = selectedRef.current;
+    if (index < 0 || index + 1 >= unitsRef.current.length) return;
+    pushUndo();
+    setUnits((prev) => mergeWithNext(prev, index) ?? prev);
+    // The merged range has no pitch yet; recompute on save (sidecar does this).
+    setPitches([]);
+    say("次の候補と合体しました。");
+  }
+
   function markChecked() {
     const unit = units[selected];
     if (!unit || unit.confidence === "checked") return;
@@ -617,7 +629,7 @@ export default function WaveTab({ isActive, request, theme }: WaveTabProps) {
                       <span className="unit-length">
                         {Math.round((unit.end - unit.start) * 1000)}
                       </span>
-                      <span className="unit-hz">{pitchText(pitches, index)}</span>
+                      <span className="unit-hz">{pitchText(pitchList, index)}</span>
                     </button>
                   );
                 })
@@ -678,6 +690,13 @@ export default function WaveTab({ isActive, request, theme }: WaveTabProps) {
 
             <button className="btn" onClick={openRename} disabled={!current || working}>
               名前を変更
+            </button>
+            <button
+              className="btn"
+              onClick={mergeNext}
+              disabled={!current || working || selected + 1 >= units.length}
+            >
+              次の候補と合体
             </button>
             <button className="btn" onClick={markChecked} disabled={!current || working}>
               この範囲を確認済みにする
