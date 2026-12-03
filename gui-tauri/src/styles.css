@@ -1831,3 +1831,67 @@ select {
   white-space: pre-wrap;
   overflow: auto;
 }
+
+/* ------------------------------------------------------------- coverage */
+.coverage-view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.coverage-head,
+.coverage-row {
+  display: grid;
+  grid-template-columns: 60px 96px 60px 72px minmax(90px, 1fr);
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+}
+
+.coverage-head {
+  height: 26px;
+  background: var(--head-bg);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10.5px;
+  flex: 0 0 auto;
+}
+
+.coverage-row {
+  height: 24px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 11.5px;
+}
+
+.coverage-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coverage-mora {
+  font-weight: 600;
+}
+
+.coverage-state.present {
+  color: var(--ok);
+}
+
+.coverage-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.coverage-target,
+.coverage-missing {
+  color: var(--text-soft);
+  font-size: 11.5px;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.coverage-missing {
+  font-weight: 600;
+  color: var(--danger);
+}

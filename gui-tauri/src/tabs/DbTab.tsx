@@ -20,6 +20,7 @@ import { buildSearchParams, COLUMN_SORT, EMPTY_FILTERS, type Filters } from "../
 import { clickSelection, selectedRows } from "../lib/selection";
 import { recordRecent } from "../lib/recent";
 import { flagsOf, groupFlagChanges } from "../lib/undo";
+import { CoverageView } from "./CoverageView";
 import type {
   BuildResult,
   DuplicateGroup,
@@ -80,6 +81,7 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
   const [redoStack, setRedoStack] = useState<UndoEntry[]>([]);
   const [modal, setModal] = useState<ModalState>(null);
   const [duplicateGroups, setDuplicateGroups] = useState<DuplicateGroup[]>([]);
+  const [view, setView] = useState<"db" | "coverage">("db");
 
   const audioContext = useRef<AudioContext | null>(null);
   const audioSource = useRef<AudioBufferSourceNode | null>(null);
@@ -852,6 +854,25 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
 
   return (
     <div className="tab-pane db-tab">
+      <div className="wave-subtabs" role="tablist" aria-label="音素DBタブの表示">
+        <button
+          role="tab"
+          aria-selected={view === "db"}
+          className={`wave-subtab${view === "db" ? " active" : ""}`}
+          onClick={() => setView("db")}
+        >
+          音素DB
+        </button>
+        <button
+          role="tab"
+          aria-selected={view === "coverage"}
+          className={`wave-subtab${view === "coverage" ? " active" : ""}`}
+          onClick={() => setView("coverage")}
+        >
+          カバレッジ
+        </button>
+      </div>
+      <div className="wave-subview" hidden={view !== "db"}>
       <header className="topbar">
         <label className="folder-label" htmlFor="folder-input">
           素材集フォルダ
@@ -1149,6 +1170,10 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
       {modal?.kind === "import" ? (
         <ImportDialog onClose={() => setModal(null)} onImport={runImport} />
       ) : null}
+      </div>
+      <div className="wave-subview" hidden={view !== "coverage"}>
+        <CoverageView folder={folder} isActive={isActive && view === "coverage"} />
+      </div>
     </div>
   );
 }

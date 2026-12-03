@@ -24,6 +24,8 @@ Deliberate extensions over the spec table (all optional, result-only):
   ``batch`` progress event per file (start / done).
 * ``curate.run`` runs ``curate.run`` in a worker thread and emits one
   ``curate`` progress event per analysed WAV (``done`` / ``total`` / ``name``).
+* ``coverage.report`` returns ``coverage.report(folder, target)`` unchanged for
+  the DB tab's coverage sub-view.
 """
 from __future__ import annotations
 
@@ -42,6 +44,7 @@ if ROOT not in sys.path:
 
 import batch  # noqa: E402
 import core  # noqa: E402
+import coverage  # noqa: E402
 import curate  # noqa: E402
 import db  # noqa: E402
 
@@ -623,6 +626,18 @@ class Sidecar:
             "rerecords": result["rerecords"],
         }
 
+    # ----------------------------------------------------------- coverage
+    def coverage_report(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Stage 3 coverage report (``coverage.py`` unchanged)."""
+        folder = str(params.get("folder") or "").strip()
+        if not folder:
+            raise ValueError("フォルダを指定してください。")
+        folder = os.path.abspath(folder)
+        if not os.path.isdir(folder):
+            raise ValueError(f"フォルダが見つかりません: {folder}")
+        target = str(params.get("target") or "").strip()
+        return coverage.report(folder, target or None)
+
     # -------------------------------------------------------------- dispatch
     def dispatch(self, method: str, params: Dict[str, Any]) -> Any:
         handler = {
@@ -647,6 +662,7 @@ class Sidecar:
             "wave.export_rpp": self.wave_export_rpp,
             "batch.run": self.batch_run,
             "curate.run": self.curate_run,
+            "coverage.report": self.coverage_report,
         }.get(method)
         if handler is None:
             raise ValueError(f"unknown method: {method}")
