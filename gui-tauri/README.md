@@ -36,10 +36,28 @@ npm install
 npm run tauri dev
 ```
 
-初回は Rust のビルドに数分かかります。`npm run tauri build` で exe も作れますが、
-この試作ではインストーラーを作らない設定（`bundle.active = false`）です。
-サイドカーは dev では `python sidecar/onso_sidecar.py` として起動します。
-Python の場所は `NAMA_ONSO_PYTHON`、スクリプトは `NAMA_ONSO_SIDECAR` で変更できます。
+初回は Rust のビルドに数分かかります。サイドカーは dev では
+`python sidecar/onso_sidecar.py` として起動します。Python の場所は
+`NAMA_ONSO_PYTHON`、スクリプトは `NAMA_ONSO_SIDECAR` で変更できます。
+
+## 配布用ビルド（NSIS インストーラー）
+
+配布版はサイドカーを PyInstaller の exe に固めて同梱します。PC 側の Python は不要です。
+
+```powershell
+pip install pyinstaller
+npm run build:sidecar    # -> src-tauri/binaries/onso_sidecar.exe
+npm run tauri build      # -> src-tauri/target/release/bundle/nsis/なま音素_<version>_x64-setup.exe
+```
+
+- `build:sidecar` は `sidecar/build_sidecar.py` を呼びます。出力は gitignore 済み。
+- 同梱するのはサイドカー本体だけです。`mvt`（mVocalToolkit）と FCPE モデルは
+  同梱しません（現行どおり外部依存）。`onnxruntime` も同梱しないため、配布版の
+  音程推定は YIN の簡易経路になります（FCPE はソース実行時のみ）。
+- インストール後は、アプリと同じフォルダの `onso_sidecar.exe` を Rust 側が起動します
+  （`resources` の `binaries/onso_sidecar.exe` → `onso_sidecar.exe` マップ）。
+- 起動経路の上書きは従来どおり `NAMA_ONSO_SIDECAR`（`.exe` なら直接起動、
+  `.py` なら Python で起動）です。
 
 ## 決定済みの未決事項（2026-11-15 名雪）
 

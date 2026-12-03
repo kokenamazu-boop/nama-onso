@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Nama Onso Pilot",
+  "productName": "なま音素",
   "version": "0.2.0",
   "identifier": "audio.nama.onso.dbpilot",
   "build": {
@@ -32,7 +32,7 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
     "targets": ["nsis"],
     "icon": [
       "icons/32x32.png",
@@ -40,7 +40,16 @@
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ],
+    "resources": {
+      "binaries/onso_sidecar.exe": "onso_sidecar.exe",
+      "icons/drag-preview.png": "drag-preview.png"
+    },
     "shortDescription": "音素素材の作成・整理",
-    "longDescription": "nama-onso の音素DB・波形編集・音素の選抜を Tauri 2 + React で行うデスクトップアプリ。検索・試聴・ドラッグ・書き出しは Python サイドカー経由で行います。"
+    "longDescription": "nama-onso の音素DB・波形編集・音素の選抜を Tauri 2 + React で行うデスクトップアプリ。検索・試聴・ドラッグ・書き出しは同梱の Python サイドカー経由で行います。",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
   }
 }

@@ -91,11 +91,16 @@ fn repo_root() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
-fn sidecar_script() -> PathBuf {
-    match std::env::var("NAMA_ONSO_SIDECAR") {
-        Ok(path) if !path.trim().is_empty() => PathBuf::from(path),
-        _ => repo_root().join("sidecar").join("onso_sidecar.py"),
-    }
+/// How the sidecar is launched: the frozen exe bundled with the installer, or
+/// `python sidecar/onso_sidecar.py` in a development checkout.
+enum SidecarProgram {
+    Python { python: String, script: PathBuf },
+    Exe(PathBuf),
+}
+
+fn python_missing() -> String {
+    "Python 3 が見つかりません。PATH を通すか NAMA_ONSO_PYTHON を設定してください。"
+        .to_string()
 }
 
 fn python_candidates() -> Vec<String> {
@@ -139,6 +144,70 @@ fn probe_python(candidate: &str) -> bool {
     }
 }
 
+fn find_python() -> Option<String> {
+    python_candidates()
+        .into_iter()
+        .find(|candidate| probe_python(candidate))
+}
+
+fn app_dir() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|path| path.parent().map(|dir| dir.to_path_buf()))
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+fn bundled_sidecar(app: &AppHandle) -> Option<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Ok(dir) = app.path().resource_dir() {
+        dirs.push(dir);
+    }
+    dirs.push(app_dir());
+    for dir in dirs {
+        for candidate in [
+            dir.join("onso_sidecar.exe"),
+            dir.join("binaries").join("onso_sidecar.exe"),
+            dir.join("sidecar").join("onso_sidecar.exe"),
+        ] {
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+fn resolve_sidecar(app: &AppHandle) -> Result<SidecarProgram, String> {
+    if let Ok(value) = std::env::var("NAMA_ONSO_SIDECAR") {
+        let trimmed = value.trim();
+        if !trimmed.is_empty() {
+            let path = PathBuf::from(trimmed);
+            if !path.is_file() {
+                return Err(format!("サイドカーが見つかりません: {}", path.display()));
+            }
+            let is_exe = path
+                .extension()
+                .and_then(|value| value.to_str())
+                .map(|value| value.eq_ignore_ascii_case("exe"))
+                .unwrap_or(false);
+            if is_exe {
+                return Ok(SidecarProgram::Exe(path));
+            }
+            let python = find_python().ok_or_else(python_missing)?;
+            return Ok(SidecarProgram::Python { python, script: path });
+        }
+    }
+    if let Some(path) = bundled_sidecar(app) {
+        return Ok(SidecarProgram::Exe(path));
+    }
+    let script = repo_root().join("sidecar").join("onso_sidecar.py");
+    if script.is_file() {
+        let python = find_python().ok_or_else(python_missing)?;
+        return Ok(SidecarProgram::Python { python, script });
+    }
+    Err("サイドカーが見つかりません。配布版を再インストールしてください。".to_string())
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SidecarStatus {
@@ -167,12 +236,24 @@ fn sidecar_status(state: State<'_, AppState>) -> SidecarStatus {
 
 #[tauri::command]
 fn pilot_paths() -> PilotPaths {
-    let root = repo_root();
-    let drag_icon = root
-        .join("gui-tauri")
-        .join("src-tauri")
-        .join("icons")
-        .join("drag-preview.png");
+    let checkout = repo_root();
+    let root = if checkout.is_dir() {
+        checkout.clone()
+    } else {
+        app_dir()
+    };
+    let drag_icon = [
+        checkout
+            .join("gui-tauri")
+            .join("src-tauri")
+            .join("icons")
+            .join("drag-preview.png"),
+        app_dir().join("drag-preview.png"),
+        app_dir().join("icons").join("drag-preview.png"),
+    ]
+    .into_iter()
+    .find(|candidate| candidate.is_file())
+    .unwrap_or_else(|| app_dir().join("drag-preview.png"));
     PilotPaths {
         repo_root: root.to_string_lossy().to_string(),
         drag_icon: drag_icon.to_string_lossy().to_string(),
@@ -268,27 +349,32 @@ fn allow_media_path(app: AppHandle, path: String) -> Result<(), String> {
 }
 
 fn spawn_sidecar(app: &AppHandle, inner: &Arc<Mutex<Inner>>) -> Result<(), String> {
-    let script = sidecar_script();
-    if !script.is_file() {
-        return Err(format!("サイドカーが見つかりません: {}", script.display()));
-    }
-    let python = python_candidates()
-        .into_iter()
-        .find(|candidate| probe_python(candidate))
-        .ok_or_else(|| {
-            "Python 3 が見つかりません。PATH を通すか NAMA_ONSO_PYTHON を設定してください。"
-                .to_string()
-        })?;
+    let program = resolve_sidecar(app)?;
+    let (mut command, label, working_dir) = match &program {
+        SidecarProgram::Exe(path) => {
+            let command = Command::new(path);
+            let dir = path
+                .parent()
+                .map(|dir| dir.to_path_buf())
+                .unwrap_or_else(app_dir);
+            (command, path.display().to_string(), dir)
+        }
+        SidecarProgram::Python { python, script } => {
+            let mut command = Command::new(python);
+            command.arg(script);
+            (command, python.clone(), repo_root())
+        }
+    };
 
-    let mut command = Command::new(&python);
     command
-        .arg(&script)
-        .current_dir(repo_root())
         .env("PYTHONUTF8", "1")
         .env("PYTHONIOENCODING", "utf-8")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if working_dir.is_dir() {
+        command.current_dir(&working_dir);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -312,7 +398,7 @@ fn spawn_sidecar(app: &AppHandle, inner: &Arc<Mutex<Inner>>) -> Result<(), Strin
         let mut guard = inner.lock().map_err(|_| "内部状態をロックできません。".to_string())?;
         guard.child = Some(child);
         guard.stdin = Some(stdin);
-        guard.python = python.clone();
+        guard.python = label.clone();
     }
 
     let stdout_app = app.clone();
@@ -328,7 +414,7 @@ fn spawn_sidecar(app: &AppHandle, inner: &Arc<Mutex<Inner>>) -> Result<(), Strin
 
     let _ = app.emit(
         "sidecar://status",
-        json!({ "running": true, "python": python }),
+        json!({ "running": true, "python": label }),
     );
     Ok(())
 }
