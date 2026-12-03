@@ -559,6 +559,10 @@ select {
   white-space: nowrap;
 }
 
+.actionbar .sel-count {
+  margin-left: 0;
+}
+
 /* ----------------------------------------------------------------- table */
 .table-wrap {
   display: flex;

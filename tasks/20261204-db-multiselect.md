@@ -1,6 +1,6 @@
 # タスク：音素DBの複数選択＋一括操作
 
-ステータス：TODO
+ステータス：DONE
 対象：gui-tauri/（音素DBタブ）、必要なら sidecar/onso_sidecar.py
 　　　（db.set_flags のまとめ渡し）
 ブランチ：main
@@ -37,3 +37,32 @@
 ## 注意
 - コマンドは1行に1つずつ書くこと（連結・パイプは使わない）
 - 実機の体感確認は名雪が行う
+
+## 結果
+
+### 変更点
+- `gui-tauri/src/lib/selection.ts`（新規）：クリック選択のロジックを関数化。
+  - 通常クリック＝1行、Ctrl/Cmd＝追加・解除、Shift＝アンカーからの範囲、
+    Ctrl+Shift＝既存選択に範囲追加。Shift 後のアンカーは維持。
+  - `selectedRows()` で表示順の選択行を返す。
+- `gui-tauri/src/lib/selection.test.ts`（新規）：上記の選択ロジックのテスト6件。
+- `gui-tauri/src/tabs/DbTab.tsx`
+  - 行クリックを `clickSelection` に置換（Ctrl/Shift 対応は既存挙動を踏襲）。
+  - 検索条件の変更（`patchFilters`）と検索・並び替え（`runSearch`）で選択を解除。
+    フラグ・タグ・名前変更後の再検索は `keepSelection` で、まだ表示されている行だけ選択維持。
+  - アクションバーに「n 件選択中」を表示。
+  - ★切替／非表示／タグ付けは `targetRows()`（＝選択全行、なければアクティブ行）に一括適用。
+    `db.set_flags` に `rows` をまとめて1回で渡す（サイドカーは既存の複数行対応をそのまま使用、変更なし）。
+  - タグ付け：`TagDialog` を追加。空文字でタグ外し。Undo（flags エントリ）に載せる。
+  - 名前変更は仕様どおり単一行のみ（モーダルに選んだ行を保持）。試聴・波形で開く・
+    元のフレーズを開くも従来どおり単一行（アクティブ行）。
+- `gui-tauri/src/components/Dialogs.tsx`：`TagDialog` を追加（RenameDialog と同じ作法）。
+- `gui-tauri/src/styles.css`：アクションバー内の選択件数ピルの余白調整（`.actionbar .sel-count`）。
+- `core.py` / `db.py` / `export_audio.py` / `gui.py` / `sidecar/` は無変更。
+
+### 確認結果
+- `npm test`（gui-tauri）: 8ファイル / 49テスト PASS（selection.test.ts 6件を含む）
+- `npm run build`（gui-tauri）: PASS
+- `npm run tauri build`（gui-tauri）: PASS（release exe 生成まで確認）
+- `python selftest.py`: PASS
+- 実機の体感確認（マウス操作での Ctrl/Shift 選択、タグ付けの見え方）は未実施。名雪の確認待ち。

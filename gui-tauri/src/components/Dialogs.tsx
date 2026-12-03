@@ -105,6 +105,69 @@ export function RenameDialog({ initial, count, onClose, onSubmit }: RenameDialog
   );
 }
 
+type TagDialogProps = {
+  count: number;
+  onClose: () => void;
+  onSubmit: (tags: string) => Promise<void>;
+};
+
+export function TagDialog({ count, onClose, onSubmit }: TagDialogProps) {
+  const [tags, setTags] = useState("");
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async () => {
+    setWorking(true);
+    setError("");
+    try {
+      await onSubmit(tags);
+      onClose();
+    } catch (reason) {
+      setError(errorText(reason));
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  return (
+    <Modal
+      title="タグを付ける"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" onClick={onClose} disabled={working}>
+            キャンセル
+          </button>
+          <button className="btn primary" onClick={submit} disabled={working}>
+            {working ? "変更中…" : `${count} 件に適用`}
+          </button>
+        </>
+      }
+    >
+      <div className="form-row">
+        <span className="form-label">タグ</span>
+        <input
+          autoFocus
+          value={tags}
+          placeholder="例: か行 高音"
+          onChange={(event) => setTags(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              void submit();
+            }
+          }}
+        />
+      </div>
+      <p className="note">
+        選んだ {count} 件のタグをこの文字列にそろえます（複数のタグは空白やカンマで区切れます）。
+        空にするとタグを外します。元の素材集JSONは変更しません。
+      </p>
+      {error ? <p className="form-error">{error}</p> : null}
+    </Modal>
+  );
+}
+
 type WavDialogProps = {
   onClose: () => void;
   onExport: (outDir: string, pattern: string) => Promise<void>;

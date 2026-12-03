@@ -7,6 +7,7 @@ import {
   ImportDialog,
   RenameDialog,
   SourceDialog,
+  TagDialog,
   UtauDialog,
   WavDialog,
   type UtauOptions,
@@ -15,6 +16,7 @@ import * as api from "../lib/api";
 import { chooseFolder, chooseSave } from "../lib/dialogs";
 import { basename, errorText, joinPath, rowKey, rowLabel, sortLabel } from "../lib/format";
 import { buildSearchParams, COLUMN_SORT, EMPTY_FILTERS, type Filters } from "../lib/search";
+import { clickSelection, selectedRows } from "../lib/selection";
 import { flagsOf, groupFlagChanges } from "../lib/undo";
 import type {
   BuildResult,
@@ -34,7 +36,8 @@ import type {
 const FOLDER_KEY = "nama.onso.dbpilot.folder";
 
 type ModalState =
-  | { kind: "rename"; initial: string; count: number }
+  | { kind: "rename"; initial: string; count: number; row: Row }
+  | { kind: "tag"; count: number }
   | { kind: "wav" }
   | { kind: "utau" }
   | { kind: "duplicates" }
@@ -94,10 +97,16 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
     return true;
   }
 
-  async function runSearch(next?: { filters?: Filters; sort?: string; descending?: boolean }) {
+  async function runSearch(next?: {
+    filters?: Filters;
+    sort?: string;
+    descending?: boolean;
+    keepSelection?: boolean;
+  }) {
     const activeFilters = next?.filters ?? filters;
     const activeSort = next?.sort ?? sortKey;
     const activeDesc = next?.descending ?? descending;
+    const keepSelection = next?.keepSelection === true;
     const started = performance.now();
     try {
       const result = await api.call<SearchResult>(
@@ -106,15 +115,25 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
       );
       const elapsed = performance.now() - started;
       setRows(result.rows);
-      setSelectedKeys(new Set());
-      setActiveKey(null);
-      setAnchorIndex(null);
+      if (keepSelection) {
+        const present = new Set(result.rows.map(rowKey));
+        setSelectedKeys((current) => new Set([...current].filter((key) => present.has(key))));
+        setActiveKey((current) => (current && present.has(current) ? current : null));
+      } else {
+        clearSelection();
+      }
       setSearchMs(elapsed);
       setSearchSeq((value) => value + 1);
       say(`${result.rows.length} 件 ・ 並び: ${sortLabel(activeSort)} ${activeDesc ? "▼" : "▲"}`);
     } catch (reason) {
       say(`検索に失敗: ${errorText(reason)}`, true);
     }
+  }
+
+  function clearSelection() {
+    setSelectedKeys(new Set());
+    setActiveKey(null);
+    setAnchorIndex(null);
   }
 
   async function openFolder(path: string): Promise<boolean> {
@@ -192,35 +211,20 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
   }
 
   function targetRows(): Row[] {
-    const picked = rows.filter((row) => selectedKeys.has(rowKey(row)));
+    const picked = selectedRows(rows, selectedKeys);
     if (picked.length) return picked;
     const active = activeKey ? rows.find((row) => rowKey(row) === activeKey) : null;
     return active ? [active] : [];
   }
 
-  function handleRowClick(row: Row, index: number, event: ReactMouseEvent) {
-    const key = rowKey(row);
-    if (event.shiftKey && anchorIndex !== null) {
-      const start = Math.min(anchorIndex, index);
-      const end = Math.max(anchorIndex, index);
-      const next = new Set(event.ctrlKey || event.metaKey ? selectedKeys : []);
-      for (let i = start; i <= end; i += 1) next.add(rowKey(rows[i]));
-      setSelectedKeys(next);
-      setActiveKey(key);
-      return;
-    }
-    if (event.ctrlKey || event.metaKey) {
-      const next = new Set(selectedKeys);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      setSelectedKeys(next);
-      setActiveKey(key);
-      setAnchorIndex(index);
-      return;
-    }
-    setSelectedKeys(new Set([key]));
-    setActiveKey(key);
-    setAnchorIndex(index);
+  function handleRowClick(_row: Row, index: number, event: ReactMouseEvent) {
+    const result = clickSelection(rows.map(rowKey), selectedKeys, anchorIndex, index, {
+      shiftKey: event.shiftKey,
+      toggleKey: event.ctrlKey || event.metaKey,
+    });
+    setSelectedKeys(result.selected);
+    setActiveKey(result.activeKey);
+    setAnchorIndex(result.anchorIndex);
   }
 
   function handleKeyboardSelect(row: Row) {
@@ -232,6 +236,9 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
   function patchFilters(patch: Partial<Filters>, searchNow = true) {
     const next = { ...filters, ...patch };
     setFilters(next);
+    // Changing the query means the current selection may point at rows that are
+    // about to disappear; drop it so batch actions never hit unseen rows.
+    clearSelection();
     if (searchNow && dbInfo?.exists) void runSearch({ filters: next });
   }
 
@@ -378,34 +385,69 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
 
   // ------------------------------------------------------------ actions
   function openRename() {
-    const picked = targetRows();
-    if (!picked.length) {
+    const row = activeKey ? rows.find((item) => rowKey(item) === activeKey) : null;
+    if (!row) {
       say("先に候補を選んでください。", true);
       return;
     }
-    setModal({ kind: "rename", initial: rowLabel(picked[0]), count: picked.length });
+    // Renaming stays single-row even when the table has a multi-row selection.
+    setModal({ kind: "rename", initial: rowLabel(row), count: 1, row });
   }
 
   async function applyRename(name: string) {
-    const picked = targetRows();
-    if (!picked.length) throw new Error("先に候補を選んでください。");
+    if (modal?.kind !== "rename") throw new Error("先に候補を選んでください。");
+    const row = modal.row;
     const items: RenameChange[] = [];
     try {
-      for (const row of picked) {
-        const result = await api.call<{ old: string }>("db.rename", {
-          bank_path: row.bank_path,
-          unit_id: row.unit_id,
-          name,
-        });
-        items.push({ bank_path: row.bank_path, unit_id: row.unit_id, old: result.old, new: name });
-      }
+      const result = await api.call<{ old: string }>("db.rename", {
+        bank_path: row.bank_path,
+        unit_id: row.unit_id,
+        name,
+      });
+      items.push({ bank_path: row.bank_path, unit_id: row.unit_id, old: result.old, new: name });
     } catch (reason) {
       if (items.length) pushUndo({ kind: "rename", label: "名前を変更", items });
       throw reason;
     }
     pushUndo({ kind: "rename", label: "名前を変更", items });
-    await runSearch();
-    say(`${picked.length} 件を「${name}」にしました（元の素材集は変更していません）。`);
+    await runSearch({ keepSelection: true });
+    say(`1 件を「${name}」にしました（元の素材集は変更していません）。`);
+  }
+
+  function openTag() {
+    const picked = targetRows();
+    if (!picked.length) {
+      say("先に候補を選んでください。", true);
+      return;
+    }
+    setModal({ kind: "tag", count: picked.length });
+  }
+
+  async function applyTag(tags: string) {
+    const picked = targetRows();
+    if (!picked.length) throw new Error("先に候補を選んでください。");
+    const value = tags.trim();
+    const items: FlagChange[] = picked.map((row) => {
+      const old = flagsOf(row);
+      return {
+        bank_path: row.bank_path,
+        unit_id: row.unit_id,
+        old,
+        new: { ...old, tags: value },
+      };
+    });
+    try {
+      await api.call("db.set_flags", { rows: refsOf(picked), tags: value });
+      pushUndo({ kind: "flags", label: "タグ付け", items });
+      await runSearch({ keepSelection: true });
+      say(
+        value
+          ? `${picked.length} 件にタグ「${value}」を付けました。`
+          : `${picked.length} 件のタグを外しました。`,
+      );
+    } catch (reason) {
+      say(`タグを変更できません: ${errorText(reason)}`, true);
+    }
   }
 
   async function toggleFavorite() {
@@ -427,7 +469,7 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
     try {
       await api.call("db.set_flags", { rows: refsOf(picked), favorite: next });
       pushUndo({ kind: "flags", label: "★切替", items });
-      await runSearch();
+      await runSearch({ keepSelection: true });
       say(`${picked.length} 件を${next ? "★に" : "★から外"}しました。`);
     } catch (reason) {
       say(`★を変更できません: ${errorText(reason)}`, true);
@@ -453,7 +495,7 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
     try {
       await api.call("db.set_flags", { rows: refsOf(picked), hidden: next });
       pushUndo({ kind: "flags", label: "非表示/戻す", items });
-      await runSearch();
+      await runSearch({ keepSelection: true });
       say(
         `${picked.length} 件を${next ? "非表示に" : "表示に戻"}しました。` +
           "（元の素材集は変更していません）",
@@ -1003,6 +1045,9 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
         <button className="btn" onClick={() => void toggleHidden()} disabled={!hasTarget || working}>
           非表示/戻す
         </button>
+        <button className="btn" onClick={openTag} disabled={!hasTarget || working}>
+          タグ
+        </button>
         <button className="btn" onClick={() => void openDuplicates()} disabled={!dbInfo?.exists || working}>
           重複を整理
         </button>
@@ -1028,6 +1073,9 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
         <button className="btn" onClick={() => void openSource()} disabled={!hasTarget || working}>
           元のフレーズを開く
         </button>
+        {selectedKeys.size > 0 ? (
+          <span className="count-pill sel-count">{selectedKeys.size} 件選択中</span>
+        ) : null}
         <span className={`status${status.error ? " error" : ""}`}>
           {busy ? <span className="spinner" aria-hidden="true" /> : null}
           {statusText}
@@ -1046,6 +1094,13 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
           count={modal.count}
           onClose={() => setModal(null)}
           onSubmit={applyRename}
+        />
+      ) : null}
+      {modal?.kind === "tag" ? (
+        <TagDialog
+          count={modal.count}
+          onClose={() => setModal(null)}
+          onSubmit={applyTag}
         />
       ) : null}
       {modal?.kind === "wav" ? (
