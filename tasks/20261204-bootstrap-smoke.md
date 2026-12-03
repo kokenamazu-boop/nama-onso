@@ -1,6 +1,6 @@
 # タスク：onso-hub-mcp の初回スモーク確認
 
-ステータス：TODO
+ステータス：DONE
 対象：tasks/results/20261204-bootstrap-smoke.md（新規作成）
 ブランチ：main
 
@@ -23,3 +23,7 @@
 - コマンドは1行に1つずつ書くこと（連結・パイプは使わない）
 - HEAD の取得に git rev-parse は使わない（.git/refs/heads/main を読む）
 - バージョン確認などの実行系は python の単独コマンド経由を優先する
+
+## 結果
+
+[結果ファイル](results/20261204-bootstrap-smoke.md)
