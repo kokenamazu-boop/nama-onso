@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { basename, joinPath, rowKey, rowLabel, sortLabel } from "./format";
+import { basename, joinPath, pitchLabel, rowKey, rowLabel, sortLabel } from "./format";
 
 describe("rowLabel", () => {
   it("shows the derived kana when there is no alias", () => {
@@ -16,6 +16,27 @@ describe("paths", () => {
     expect(joinPath("D:\\素材集\\", "phonemes.csv")).toBe("D:\\素材集\\phonemes.csv");
     expect(joinPath("/home/nama/banks", "phonemes.csv")).toBe("/home/nama/banks/phonemes.csv");
     expect(basename("D:\\素材集\\そら.nama-voices.json")).toBe("そら.nama-voices.json");
+  });
+});
+
+describe("pitchLabel", () => {
+  it("shows the note name the sidecar already formatted", () => {
+    expect(pitchLabel({ note: "D4", midi: 62, hz: 293.66 })).toBe("D4");
+  });
+
+  it("derives a note name when only midi is present", () => {
+    expect(pitchLabel({ note: "-", midi: 62, hz: 293.66 })).toBe("D4");
+    expect(pitchLabel({ note: "", midi: 69.4, hz: 440 })).toBe("A4");
+  });
+
+  it("never shows a bare Hz number in the pitch column", () => {
+    expect(pitchLabel({ note: "481", midi: null, hz: null })).toBe("— (481 Hz)");
+    expect(pitchLabel({ note: "-", midi: 481, hz: null })).toBe("— (481 Hz)");
+    expect(pitchLabel({ note: "-", midi: null, hz: 481.2 })).toBe("— (481 Hz)");
+  });
+
+  it("falls back to an em dash when no pitch is known", () => {
+    expect(pitchLabel({ note: "-", midi: null, hz: null })).toBe("—");
   });
 });
 

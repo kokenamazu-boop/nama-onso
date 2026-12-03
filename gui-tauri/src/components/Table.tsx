@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { COLUMN_SORT } from "../lib/search";
-import { formatMs, rowKey, rowLabel } from "../lib/format";
+import { formatMs, pitchLabel, rowKey, rowLabel } from "../lib/format";
 import type { Row } from "../lib/types";
 
 const ROW_HEIGHT = 30;
@@ -186,7 +186,7 @@ export function Table({
                 .filter(Boolean)
                 .join(" ");
               const title =
-                `${rowLabel(row)}  ${row.note}  ${formatMs(row.ms)}ms` +
+                `${rowLabel(row)}  ${pitchLabel(row)}  ${formatMs(row.ms)}ms` +
                 `  子音=${row.cons || "-"}  母音=${row.vowel || "-"}`;
               return (
                 <div
@@ -222,7 +222,7 @@ export function Table({
                   <span className="cell col-vowel">{row.vowel || "-"}</span>
                   <span className="cell col-prev">{row.prev_vowel || "-"}</span>
                   <span className="cell col-next">{row.next_cons || "-"}</span>
-                  <span className="cell col-midi">{row.note}</span>
+                  <span className="cell col-midi">{pitchLabel(row)}</span>
                   <span className="cell col-ms">{formatMs(row.ms)}</span>
                   <span className="cell col-song">{row.song || "-"}</span>
                   <span className="cell col-bank" title={row.bank_path}>

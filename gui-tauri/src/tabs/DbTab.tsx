@@ -694,6 +694,14 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
   const redoRef = useRef(doRedo);
   undoRef.current = doUndo;
   redoRef.current = doRedo;
+  const playRowRef = useRef(playRow);
+  playRowRef.current = playRow;
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const activeKeyRef = useRef(activeKey);
+  activeKeyRef.current = activeKey;
+  const modalRef = useRef(modal);
+  modalRef.current = modal;
 
   useEffect(() => {
     if (!isActive) return;
@@ -709,6 +717,17 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
       ) {
         event.preventDefault();
         void redoRef.current();
+      } else if (event.key === " " || event.code === "Space") {
+        // Dialogs keep their own Space handling (buttons, close button).
+        if (modalRef.current) return;
+        // Space previews the active row. Swallow the default action first so it
+        // never scrolls the list or presses whatever button has focus.
+        event.preventDefault();
+        if (event.repeat) return;
+        const key = activeKeyRef.current;
+        if (!key) return;
+        const row = rowsRef.current.find((item) => rowKey(item) === key);
+        if (row) void playRowRef.current(row);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -1018,7 +1037,7 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
 
       <p className="hint">
         行を選んでそのまま REAPER / エクスプローラーへドラッグできます（44.1kHz / 24bit /
-        モノラル WAV）。ダブルクリックまたは Enter で試聴。元の音声は変更しません。
+        モノラル WAV）。ダブルクリック / Enter / Space で試聴。元の音声は変更しません。
       </p>
 
       {modal?.kind === "rename" ? (

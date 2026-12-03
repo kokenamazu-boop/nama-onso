@@ -45,6 +45,36 @@ export function formatMs(ms: number): string {
   return Math.round(ms).toString();
 }
 
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const NOTE_RE = /^[A-G]#?-?\d+$/;
+const NUMBER_RE = /^\d+(?:\.\d+)?$/;
+
+function midiToNote(midi: number): string {
+  const n = Math.round(midi);
+  return NOTE_NAMES[((n % 12) + 12) % 12] + String(Math.floor(n / 12) - 1);
+}
+
+function formatHz(hz: number): string {
+  return `${Math.round(hz)} Hz`;
+}
+
+/**
+ * Pitch column text. Always a note name when one can be derived; a row without
+ * a note shows the measured Hz in parentheses instead of a bare number, so the
+ * column never mixes "D4" and "481". A numeric `note` is treated as Hz too —
+ * an index built by another tool may have put a frequency in the wrong field.
+ */
+export function pitchLabel(row: Pick<Row, "note" | "midi" | "hz">): string {
+  const note = (row.note ?? "").trim();
+  if (NOTE_RE.test(note)) return note;
+  const midi = typeof row.midi === "number" && Number.isFinite(row.midi) ? row.midi : null;
+  if (midi !== null && midi >= 0 && midi <= 127) return midiToNote(midi);
+  let hz = typeof row.hz === "number" && Number.isFinite(row.hz) && row.hz > 0 ? row.hz : null;
+  if (hz === null && NUMBER_RE.test(note)) hz = Number(note);
+  if (hz === null && midi !== null && midi > 0) hz = midi;
+  return hz === null ? "—" : `— (${formatHz(hz)})`;
+}
+
 export function formatSeconds(seconds: number): string {
   return seconds.toFixed(3);
 }

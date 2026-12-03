@@ -1,6 +1,6 @@
 # タスク：音素DBの小改善（Space 試聴＋音程列の表示統一）
 
-ステータス：TODO
+ステータス：DONE
 対象：gui-tauri/（音素DBタブ）
 ブランチ：main
 
@@ -40,3 +40,50 @@
 ## 注意
 - コマンドは1行に1つずつ書くこと（連結・パイプは使わない）
 - 実機の体感確認は名雪が行う
+
+## 結果
+
+### 1. Space で試聴（gui-tauri/src/tabs/DbTab.tsx）
+- 既存のキーハンドラに Space を追加。確定行（activeKey）を `playRow` で再生する
+  （試聴ボタン／ダブルクリック／Enter と同じ経路・同じトグル）。
+- 入力欄（input / textarea / select / contenteditable）にフォーカスがあるときは
+  何もしない（Space はそのまま入力される）。
+- 入力欄以外では先に `preventDefault()` してから再生するので、リストのスクロールも
+  フォーカス中ボタンの押下も起きない。Ctrl/Alt 併用・キーリピートは発火しない。
+- ダイアログ表示中は横取りしない（ダイアログ側の Space 操作を優先）。
+- 画面下のヒントに「ダブルクリック / Enter / Space で試聴」と追記。
+
+### 2. 音程列の表示統一
+#### 原因の切り分け（コードを追った結果）
+- 索引時（`db.index_folders` / db.py L183-196）: 素材集JSONの `pitch.midi` を
+  `units.midi` へそのまま格納。Hz→音名の変換はしない。
+- サイドカー（`sidecar/onso_sidecar.py` の `_decorate`）: `note = db.midi_label(midi)`。
+  `db.midi_label` は `midi_to_note` で必ず音名か「-」を返し、Hz の生数字は返さない。
+- 表示側（`Table.tsx`）: `row.note` をそのまま出していただけで、Hz への
+  フォールバックは無かった。
+- したがって現行ソースの経路では「音程列に Hz の生数字だけ」は出ない。
+  実機の「481」は、(a) 別ビルド／古い索引の `note`、(b) `note` に音名以外の
+  文字列（数字）が入っている、のいずれかと推測されるが、名雪の実DBを
+  こちらで開いていないため**確定はできていない（未確認）**。
+- どの経路でも崩れないよう、表示側で吸収する方針にした（核・サイドカーは未変更）。
+
+#### 実装（gui-tauri/src/lib/format.ts に `pitchLabel` を追加）
+- 優先順位: `note` が音名（例 D4 / G#4）→ そのまま表示 →
+  `midi` が 0〜127 → 音名へ変換 → それ以外は `— (<Hz> Hz)` → 音程なしは `—`。
+- `note` が数字だけ、または `midi` が 0〜127 の範囲外のときは Hz とみなして
+  「— (481 Hz)」の形で表示する（生数字だけにはしない）。
+- 適用箇所: 音素DBタブの表（セルとツールチップ）、重複ダイアログの音程列。
+- 並び替えは従来どおり `midi` 列（サイドカー/DB の値）を使うので意味は変えていない。
+
+#### 未対応・未確認
+- Space のキーボード操作は単体テスト（jsdom/RTL 未導入）では検証していない。
+  型検査・ビルドとコードレビューまで。実機の体感確認は名雪に依頼。
+- 実DBでの「481」行の再現確認はしていない（上記のとおり原因は未確定）。
+
+### 確認結果
+- `npm test` : PASS（7 files / 43 tests。pitchLabel のテスト4件を追加）
+- `npm run build` : PASS
+- `npm run tauri build` : PASS（release exe 生成まで）
+- `python selftest.py` : PASS
+- `git status --porcelain` : クリーン（commit/push 後）
+

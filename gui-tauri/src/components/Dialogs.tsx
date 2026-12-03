@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Modal } from "./Modal";
 import { chooseFolder } from "../lib/dialogs";
-import { basename, errorText, rowLabel } from "../lib/format";
+import { basename, errorText, pitchLabel, rowLabel } from "../lib/format";
 import type { DuplicateGroup, ImportResult, SourceInfo } from "../lib/types";
 
 type FolderFieldProps = {
@@ -359,7 +359,7 @@ export function DuplicatesDialog({ groups, onClose, onHide }: DuplicatesDialogPr
         {groups.map((group, index) => (
           <div className="dup-row" key={`${group.name}-${group.midi}-${index}`}>
             <span>{rowLabel(group.keep)}</span>
-            <span>{group.keep.note || "-"}</span>
+            <span>{pitchLabel(group.keep)}</span>
             <span>{group.count}</span>
             <span>
               {Math.round(group.keep.ms ?? (group.keep.end - group.keep.start) * 1000)}ms /{" "}
