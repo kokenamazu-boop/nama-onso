@@ -30,6 +30,9 @@ permissions:
   - action: edit
     resource: "selftest.py"
     effect: allow
+  - action: edit
+    resource: "gui.py"
+    effect: allow
   - action: shell
     resource: "*"
     effect: deny
