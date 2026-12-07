@@ -62,7 +62,8 @@ def save_settings(data: dict) -> None:
 # 表示名とDBの並び順キー。UIは日本語だけを見せる。
 SORT_CHOICES = [("発音", "name"), ("音程", "midi"), ("長さ", "length"),
                 ("曲名", "song"), ("素材集", "bank"), ("子音", "cons"), ("母音", "vowel"),
-                ("前の母音", "prev_vowel"), ("次の子音", "next_cons"), ("★", "favorite")]
+                ("前の母音", "prev_vowel"), ("次の子音", "next_cons"), ("★", "favorite"),
+                ("確認済み", "checked")]
 
 
 class App:
@@ -1066,7 +1067,8 @@ class DBWindow:
         if not self.conn:
             return
         try:
-            hidden = True if self.show_hidden.get() else None
+            # db.search: None hides hidden rows, True shows only hidden, False shows all.
+            hidden = False if self.show_hidden.get() else None
             self.rows = self.dbmod.search(
                 self.conn, self.fields["name"].get().strip(), self.exact.get(),
                 sort=self.sort_key, descending=self.descending, cons=self.fields["cons"].get().strip(),

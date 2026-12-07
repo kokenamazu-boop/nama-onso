@@ -218,6 +218,43 @@ def main() -> int:
           f"alignment wrong: {al_names} {al_ratio}")
     named_al, note_al = core.name_units(al_units, "かあらっ")
     check(note_al and "位置合わせ" in note_al, "alignment note missing")
+
+    # Over-split naming (mora merge, 090e8ab): 9 candidates for 8 mora must fold
+    # the extra candidate into the previous one instead of repeating a name.
+    def merge_units(phoneme_lists):
+        return [core.Unit("", p, i * 0.1, (i + 1) * 0.1)
+                for i, p in enumerate(phoneme_lists)]
+
+    merge_in = [["u"], ["N"], ["z", "a"], ["r", "i"], ["sh", "i"],
+                ["t", "e"], ["n", "a"], ["a"], ["i"]]
+    merge_units_in = merge_units(merge_in)
+    merge_names, merge_ratio, merge_paired = core.align_names_detail(
+        merge_units_in, "うんざりしてない")
+    check(merge_ratio >= 0.8, f"merge alignment ratio {merge_ratio}")
+    check(merge_paired == [True] * 7 + [False, True], f"merge paired flags {merge_paired}")
+    check(merge_names == list("うんざりしてなない"), f"unpaired unit name {merge_names}")
+    merged, merge_note = core.name_units(merge_units_in, "うんざりしてない")
+    check(len(merged) == 8, f"merge did not fold: {len(merged)}")
+    check([u.name for u in merged] == list("うんざりしてない"), f"merge names {[u.name for u in merged]}")
+    check(merged[6].phonemes == ["n", "a", "a"], f"folded phonemes {merged[6].phonemes}")
+    check(abs(merged[6].start - 0.6) < 1e-9 and abs(merged[6].end - 0.8) < 1e-9,
+          f"folded range {merged[6].start}-{merged[6].end}")
+    check("合体" in merge_note, f"fold note missing: {merge_note}")
+
+    # Two skips in a row fold into the same previous candidate.
+    merge2 = merge_units(merge_in[:8] + [["a"], ["i"]])
+    merged2, _ = core.name_units(merge2, "うんざりしてない")
+    check(len(merged2) == 8, f"double merge count {len(merged2)}")
+    check(merged2[6].phonemes == ["n", "a", "a", "a"], f"double fold phonemes {merged2[6].phonemes}")
+    check(abs(merged2[6].end - 0.9) < 1e-9, f"double fold end {merged2[6].end}")
+
+    # Below the 0.8 ratio the candidates are kept as-is (no merge, phoneme names).
+    low = merge_units([["a"]] * 9)
+    low_out, low_note = core.name_units(low, "ああああ")
+    check(len(low_out) == 9, f"low-ratio units were merged: {len(low_out)}")
+    check([u.phonemes for u in low_out] == [["a"]] * 9, "low-ratio phonemes changed")
+    check("モーラ数が合いません" in low_note, f"low-ratio note {low_note}")
+
     check(core.kana_vowel("きゃ") == "a" and core.kana_vowel("っ") == "", "kana vowel table")
     check(core.phoneme_kana("b a") == "ば" and core.phoneme_kana("f a") == "ふぁ"
           and core.phoneme_kana("ts u") == "つ" and core.phoneme_kana("cl") == "っ"
