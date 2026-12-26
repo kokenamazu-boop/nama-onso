@@ -13,8 +13,8 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Sender};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -144,10 +144,16 @@ fn null_raw() -> Box<RawValue> {
     RawValue::from_string("null".to_string()).expect("null is valid JSON")
 }
 
+struct PendingCall {
+    sender: Sender<Result<Box<RawValue>, String>>,
+    method: String,
+    started: Instant,
+}
+
 struct Inner {
     child: Option<Child>,
     stdin: Option<ChildStdin>,
-    pending: HashMap<u64, Sender<Result<Box<RawValue>, String>>>,
+    pending: HashMap<u64, PendingCall>,
     next_id: u64,
     python: String,
 }
@@ -155,6 +161,7 @@ struct Inner {
 pub struct AppState {
     inner: Arc<Mutex<Inner>>,
     start_lock: Mutex<()>,
+    log: OnceLock<SidecarLog>,
 }
 
 impl AppState {
@@ -168,7 +175,13 @@ impl AppState {
                 python: String::new(),
             })),
             start_lock: Mutex::new(()),
+            log: OnceLock::new(),
         }
+    }
+
+    /// One shared log writer for every thread; the recycle happens only once.
+    fn logger(&self, app: &AppHandle) -> SidecarLog {
+        self.log.get_or_init(|| SidecarLog::new(app)).clone()
     }
 
     fn shutdown(&self) {
@@ -179,7 +192,13 @@ impl AppState {
             };
             (guard.stdin.take(), guard.child.take())
         };
+        let had_sidecar = stdin.is_some() || child.is_some();
         drop(stdin);
+        if had_sidecar {
+            if let Some(log) = self.log.get() {
+                log.write("shutdown: stopping sidecar from app");
+            }
+        }
         if let Some(mut child) = child {
             let _ = child.kill();
             let _ = child.wait();
@@ -452,8 +471,11 @@ fn allow_media_path(app: AppHandle, path: String) -> Result<(), String> {
         .map_err(|error| format!("再生用のパスを許可できません: {error}"))
 }
 
-fn spawn_sidecar(app: &AppHandle, inner: &Arc<Mutex<Inner>>) -> Result<(), String> {
-    let log = SidecarLog::new(app);
+fn spawn_sidecar(
+    app: &AppHandle,
+    inner: &Arc<Mutex<Inner>>,
+    log: &SidecarLog,
+) -> Result<(), String> {
     let program = resolve_sidecar(app).map_err(|error| {
         log.write(&format!("start failed: {error}"));
         format!("{error}（ログ: {}）", log.path().display())
@@ -547,7 +569,7 @@ fn read_stdout(
         if line.is_empty() {
             continue;
         }
-        route_message(&app, &inner, line);
+        route_message(&app, &inner, &log, line);
     }
 
     let (pending, child) = {
@@ -578,17 +600,32 @@ fn read_stdout(
             "不明".to_string()
         }
     };
+    if pending.is_empty() {
+        log.write("sidecar exit pending: 待ちなし");
+    } else {
+        let mut items: Vec<(u64, &str)> = pending
+            .iter()
+            .map(|(id, entry)| (*id, entry.method.as_str()))
+            .collect();
+        items.sort_by_key(|(id, _)| *id);
+        let list = items
+            .iter()
+            .map(|(id, method)| format!("id={id} method={method}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        log.write(&format!("sidecar exit pending: {list}"));
+    }
     let message = format!(
         "サイドカーが終了しました（終了コード: {exit_code}）。ログ: {}",
         log.path().display()
     );
-    for (_, sender) in pending {
-        let _ = sender.send(Err(message.clone()));
+    for (_, entry) in pending {
+        let _ = entry.sender.send(Err(message.clone()));
     }
     let _ = app.emit("sidecar://status", json!({ "running": false }));
 }
 
-fn route_message(app: &AppHandle, inner: &Arc<Mutex<Inner>>, line: &str) {
+fn route_message(app: &AppHandle, inner: &Arc<Mutex<Inner>>, log: &SidecarLog, line: &str) {
     let message: BridgeMessage = match serde_json::from_str(line) {
         Ok(message) => message,
         Err(error) => {
@@ -598,23 +635,36 @@ fn route_message(app: &AppHandle, inner: &Arc<Mutex<Inner>>, line: &str) {
     };
 
     if let Some(id) = message.id {
-        let sender = {
+        let entry = {
             let mut guard = match inner.lock() {
                 Ok(guard) => guard,
                 Err(poisoned) => poisoned.into_inner(),
             };
             guard.pending.remove(&id)
         };
-        if let Some(sender) = sender {
-            let ok = message.ok.unwrap_or(false);
-            let outcome = if ok {
-                Ok(message.result.unwrap_or_else(null_raw))
-            } else {
-                Err(message
-                    .error
-                    .unwrap_or_else(|| "サイドカーでエラーが発生しました。".to_string()))
-            };
-            let _ = sender.send(outcome);
+        let ok = message.ok.unwrap_or(false);
+        let status = if ok { "ok" } else { "error" };
+        match entry {
+            Some(entry) => {
+                let elapsed_ms = entry.started.elapsed().as_millis();
+                log.write(&format!(
+                    "call response: id={id} method={} {status} elapsed={elapsed_ms}ms",
+                    entry.method
+                ));
+                let outcome = if ok {
+                    Ok(message.result.unwrap_or_else(null_raw))
+                } else {
+                    Err(message
+                        .error
+                        .unwrap_or_else(|| "サイドカーでエラーが発生しました。".to_string()))
+                };
+                let _ = entry.sender.send(outcome);
+            }
+            None => {
+                log.write(&format!(
+                    "call response: id={id} method=不明 {status} elapsed=不明"
+                ));
+            }
         }
         return;
     }
@@ -650,7 +700,8 @@ fn ensure_started(app: &AppHandle, state: &AppState) -> Result<(), String> {
             return Ok(());
         }
     }
-    spawn_sidecar(app, &state.inner)
+    let log = state.logger(app);
+    spawn_sidecar(app, &state.inner, &log)
 }
 
 #[tauri::command]
@@ -660,6 +711,7 @@ async fn sidecar_call(
     method: String,
     params: Option<Value>,
 ) -> Result<Box<RawValue>, String> {
+    let log = state.logger(&app);
     ensure_started(&app, &state)?;
     let inner = state.inner.clone();
     drop(state);
@@ -671,7 +723,14 @@ async fn sidecar_call(
         let id = guard.next_id;
         guard.next_id += 1;
         let (sender, receiver) = mpsc::channel();
-        guard.pending.insert(id, sender);
+        guard.pending.insert(
+            id,
+            PendingCall {
+                sender,
+                method: method.clone(),
+                started: Instant::now(),
+            },
+        );
         (id, receiver)
     };
 
@@ -697,6 +756,7 @@ async fn sidecar_call(
         }
         return Err(error);
     }
+    log.write(&format!("call sent: id={id} method={method}"));
 
     let long_running = method == "db.build"
         || method.starts_with("db.export")
@@ -746,6 +806,7 @@ pub fn run() {
         ])
         .setup(|app| {
             let handle = app.handle().clone();
+            handle.state::<AppState>().logger(&handle);
             std::thread::spawn(move || {
                 let state = handle.state::<AppState>();
                 if let Err(error) = ensure_started(&handle, &state) {
