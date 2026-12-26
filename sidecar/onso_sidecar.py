@@ -200,7 +200,8 @@ class Sidecar:
 
         A row is recomputed only when its vowel segment or source WAV changed.
         Unmeasurable rows are stored with NULL so they are not retried on every
-        search.
+        search, but rows whose source WAV cannot be found are not stored so the
+        next search tries again once the WAV is back.
         """
         self._ensure_bright_table(conn)
         existing: Dict[Tuple[str, str], Tuple[str, float, float]] = {}
@@ -241,7 +242,10 @@ class Sidecar:
             if (previous is not None and previous[0] == source_text
                     and abs(previous[1] - seg_start) < 1e-6
                     and abs(previous[2] - seg_end) < 1e-6):
-                continue
+                if source_text and os.path.isfile(source_text):
+                    continue
+                # The source WAV is temporarily missing: fall through so the
+                # cached row is dropped and retried on the next search.
             tasks.append((bank_path, unit_id, source_text, seg_start, seg_end))
         stale = [key for key in existing if key not in current]
         for bank_path, unit_id in stale:
@@ -255,8 +259,14 @@ class Sidecar:
         progress(phase="bright", done=0, total=total)
         cache: Dict[Tuple[str, float, float], Optional[float]] = {}
         for index, (bank_path, unit_id, source_text, seg_start, seg_end) in enumerate(tasks, start=1):
+            if not source_text or not os.path.isfile(source_text):
+                # Original WAV not found: leave no row so a later search retries.
+                conn.execute("DELETE FROM unit_brightness WHERE bank_path = ? AND unit_id = ?",
+                             (bank_path, unit_id))
+                progress(phase="bright", done=index, total=total)
+                continue
             value: Optional[float] = None
-            if seg_start > 0 and seg_end > seg_start and source_text and os.path.isfile(source_text):
+            if seg_end > seg_start:
                 cache_key = (source_text, round(seg_start, 6), round(seg_end, 6))
                 if cache_key in cache:
                     value = cache[cache_key]

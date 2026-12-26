@@ -12,6 +12,8 @@ checks:
 * ``db.search`` adds ``bright`` and sorts it without pulling Nones forward;
 * unchanged segments are not recomputed on the next search;
 * a changed vowel segment is recomputed;
+* a vowel segment starting at 0 s is measured;
+* a missing source WAV stays blank and is measured once the WAV returns;
 * 500 synthetic candidates: initial computation time.
 
 Exit code 0 when every check passes, 1 otherwise.
@@ -200,6 +202,40 @@ def main() -> int:
         bright_events2 = [e for e in events2 if e["data"].get("phase") == "bright"]
         totals = [e["data"]["total"] for e in bright_events2]
         check(totals and max(totals) == 2, f"expected 2 changed rows, progress totals: {totals}")
+
+        # Vowel segment starting at 0 s must still be measured.
+        zero_dir = os.path.join(tmp, "zero")
+        os.makedirs(zero_dir)
+        zero_wav = os.path.join(zero_dir, "zero.wav")
+        make_vowel(zero_wav, (800, 1200, 2800))
+        write_bank(zero_dir, zero_wav, [
+            core.Unit("あ", ["a"], 0.0, 0.28, "checked", [0.0]),
+        ], "zero")
+        side.call("db.build", {"folders": [zero_dir]})
+        zero_rows, _ = side.call("db.search", {})
+        zero_vals = {r["unit_id"]: r["bright"] for r in zero_rows["rows"]}
+        check(zero_vals.get("u001") is not None,
+              f"vowel starting at 0 s was not measured: {zero_vals}")
+
+        # Missing source WAV: keep the row blank (not stored) and retry later.
+        miss_dir = os.path.join(tmp, "missing")
+        os.makedirs(miss_dir)
+        miss_wav = os.path.join(miss_dir, "miss.wav")
+        make_vowel(miss_wav, (800, 1200, 2800))
+        write_bank(miss_dir, miss_wav, [
+            core.Unit("あ", ["a"], 0.02, 0.28, "checked", [0.02]),
+        ], "miss")
+        moved_wav = os.path.join(tmp, "miss_moved.wav")
+        os.replace(miss_wav, moved_wav)
+        side.call("db.build", {"folders": [miss_dir]})
+        miss_rows, _ = side.call("db.search", {})
+        miss_vals = [r["bright"] for r in miss_rows["rows"]]
+        check(miss_vals == [None], f"missing WAV was not blank: {miss_vals}")
+        os.replace(moved_wav, miss_wav)
+        miss_back, _ = side.call("db.search", {})
+        miss_vals = [r["bright"] for r in miss_back["rows"]]
+        check(len(miss_vals) == 1 and miss_vals[0] is not None,
+              f"brightness was not recomputed after the WAV returned: {miss_vals}")
 
         # 500 synthetic candidates from one tiled WAV.
         big_dir = os.path.join(tmp, "big")
