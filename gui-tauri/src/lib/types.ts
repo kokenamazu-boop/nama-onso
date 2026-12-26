@@ -23,6 +23,7 @@ export type Row = {
   display: string;
   note: string;
   ms: number;
+  bright: number | null;
 };
 
 export type RowRef = {

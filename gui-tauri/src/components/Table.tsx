@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { COLUMN_SORT } from "../lib/search";
-import { formatMs, pitchLabel, rowKey, rowLabel } from "../lib/format";
+import { brightLabel, formatMs, pitchLabel, rowKey, rowLabel } from "../lib/format";
 import type { Row } from "../lib/types";
 
 const ROW_HEIGHT = 30;
 const OVERSCAN = 6;
 
-const COLUMNS: { key: string; label: string; className?: string }[] = [
+const COLUMNS: { key: string; label: string; className?: string; description?: string }[] = [
   { key: "mark", label: "印", className: "col-mark" },
   { key: "name", label: "発音", className: "col-name" },
   { key: "cons", label: "子音", className: "col-cons" },
@@ -14,6 +14,12 @@ const COLUMNS: { key: string; label: string; className?: string }[] = [
   { key: "prev", label: "前の母音", className: "col-prev" },
   { key: "next", label: "次の子音", className: "col-next" },
   { key: "midi", label: "音程", className: "col-midi" },
+  {
+    key: "bright",
+    label: "明るさ",
+    className: "col-bright",
+    description: "明るさ（同じ母音に絞って比べる）で並べ替え",
+  },
   { key: "ms", label: "長さms", className: "col-ms" },
   { key: "song", label: "曲名", className: "col-song" },
   { key: "bank", label: "素材集", className: "col-bank" },
@@ -138,7 +144,7 @@ export function Table({
               type="button"
               className={`th ${column.className ?? ""}${active ? " active" : ""}`}
               onClick={() => onSort(column.key)}
-              title={`${column.label || column.key}で並べ替え`}
+              title={column.description ?? `${column.label || column.key}で並べ替え`}
             >
               <span>{column.label}</span>
               {active ? <span className="sort-arrow">{descending ? "▼" : "▲"}</span> : null}
@@ -187,7 +193,8 @@ export function Table({
                 .join(" ");
               const title =
                 `${rowLabel(row)}  ${pitchLabel(row)}  ${formatMs(row.ms)}ms` +
-                `  子音=${row.cons || "-"}  母音=${row.vowel || "-"}`;
+                `  子音=${row.cons || "-"}  母音=${row.vowel || "-"}` +
+                `  明るさ=${brightLabel(row)}`;
               return (
                 <div
                   key={key}
@@ -223,6 +230,12 @@ export function Table({
                   <span className="cell col-prev">{row.prev_vowel || "-"}</span>
                   <span className="cell col-next">{row.next_cons || "-"}</span>
                   <span className="cell col-midi">{pitchLabel(row)}</span>
+                  <span
+                    className="cell col-bright"
+                    title={`明るさ ${brightLabel(row)}（同じ母音に絞って比べる）`}
+                  >
+                    {brightLabel(row)}
+                  </span>
                   <span className="cell col-ms">{formatMs(row.ms)}</span>
                   <span className="cell col-song">{row.song || "-"}</span>
                   <span className="cell col-bank" title={row.bank_path}>

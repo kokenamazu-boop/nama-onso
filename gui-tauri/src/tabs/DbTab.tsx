@@ -112,6 +112,7 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
     const activeDesc = next?.descending ?? descending;
     const keepSelection = next?.keepSelection === true;
     const started = performance.now();
+    setProgress(null);
     try {
       const result = await api.call<SearchResult>(
         "db.search",
@@ -131,6 +132,8 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
       say(`${result.rows.length} 件 ・ 並び: ${sortLabel(activeSort)} ${activeDesc ? "▼" : "▲"}`);
     } catch (reason) {
       say(`検索に失敗: ${errorText(reason)}`, true);
+    } finally {
+      setProgress(null);
     }
   }
 
@@ -790,9 +793,13 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
     void (async () => {
       try {
         unlistenProgress = await api.onProgress((data) => {
-          if (disposed || data.phase !== "index") return;
-          const where = data.folder ? ` ${basename(data.folder)}` : "";
-          setProgress(`索引を作成中… ${data.index ?? 1}/${data.total ?? 1}${where}`);
+          if (disposed) return;
+          if (data.phase === "index") {
+            const where = data.folder ? ` ${basename(data.folder)}` : "";
+            setProgress(`索引を作成中… ${data.index ?? 1}/${data.total ?? 1}${where}`);
+          } else if (data.phase === "bright") {
+            setProgress(`明るさを計算中… ${data.done ?? 0}/${data.total ?? 0}`);
+          }
         });
         unlistenStatus = await api.onSidecarStatus((sidecar) => {
           if (!disposed && !sidecar.running && sidecar.error) {
@@ -1011,6 +1018,7 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
               {[
                 "name",
                 "midi",
+                "bright",
                 "length",
                 "bank",
                 "cons",
@@ -1119,6 +1127,8 @@ export default function DbTab({ isActive, onOpenWave }: DbTabProps) {
       <p className="hint">
         行を選んでそのまま REAPER / エクスプローラーへドラッグできます（44.1kHz / 24bit /
         モノラル WAV）。ダブルクリック / Enter / Space で試聴。元の音声は変更しません。
+        「明るさ」は母音のフォルマント（F1〜F3）の幾何平均（Hz）です。同じ母音に絞って比べ、
+        測れない候補は「-」で末尾に並びます。
       </p>
 
       {modal?.kind === "rename" ? (

@@ -3,6 +3,7 @@ import type { Row } from "./types";
 export const SORT_CHOICES = [
   { label: "発音", key: "name" },
   { label: "音程", key: "midi" },
+  { label: "明るさ", key: "bright" },
   { label: "長さ", key: "length" },
   { label: "素材集", key: "bank" },
   { label: "子音", key: "cons" },
@@ -43,6 +44,13 @@ export function joinPath(folder: string, name: string): string {
 
 export function formatMs(ms: number): string {
   return Math.round(ms).toString();
+}
+
+/** 明るさ column text: rounded Hz, or "-" when it could not be measured. */
+export function brightLabel(row: Pick<Row, "bright">): string {
+  const value = row.bright;
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return "-";
+  return Math.round(value).toString();
 }
 
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];

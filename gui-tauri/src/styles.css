@@ -606,7 +606,7 @@ select {
 .table-row {
   display: grid;
   grid-template-columns:
-    42px 72px 76px 54px 74px 74px 60px 68px
+    42px 72px 76px 54px 74px 74px 60px 58px 68px
     minmax(110px, 1fr) minmax(150px, 1.1fr);
   align-items: center;
 }
@@ -736,6 +736,7 @@ select {
 }
 
 .col-midi,
+.col-bright,
 .col-ms {
   color: var(--text-soft);
 }

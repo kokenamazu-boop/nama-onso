@@ -31,7 +31,7 @@ describe("buildSearchParams", () => {
 
   it("maps every table column to a db.py sort key", () => {
     expect(Object.values(COLUMN_SORT).sort()).toEqual(
-      ["bank", "cons", "favorite", "length", "midi", "name", "next_cons", "prev_vowel", "song", "vowel"],
+      ["bank", "bright", "cons", "favorite", "length", "midi", "name", "next_cons", "prev_vowel", "song", "vowel"],
     );
   });
 });

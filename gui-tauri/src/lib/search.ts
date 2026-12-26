@@ -64,6 +64,7 @@ export const COLUMN_SORT: Record<string, string> = {
   prev: "prev_vowel",
   next: "next_cons",
   midi: "midi",
+  bright: "bright",
   ms: "length",
   song: "song",
   bank: "bank",

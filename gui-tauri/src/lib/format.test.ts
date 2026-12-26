@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { basename, joinPath, pitchLabel, rowKey, rowLabel, sortLabel } from "./format";
+import { basename, brightLabel, joinPath, pitchLabel, rowKey, rowLabel, sortLabel } from "./format";
 
 describe("rowLabel", () => {
   it("shows the derived kana when there is no alias", () => {
@@ -48,5 +48,13 @@ describe("keys", () => {
   it("labels all 11 db.py sorts", () => {
     expect(sortLabel("checked")).toBe("確認済み");
     expect(sortLabel("song")).toBe("曲名");
+    expect(sortLabel("bright")).toBe("明るさ");
+  });
+});
+
+describe("brightLabel", () => {
+  it("shows a rounded number or '-' when unmeasured", () => {
+    expect(brightLabel({ bright: 1420.7 })).toBe("1421");
+    expect(brightLabel({ bright: null })).toBe("-");
   });
 });
