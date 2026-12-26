@@ -36,7 +36,7 @@ import sys
 import tempfile
 import threading
 import traceback
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
@@ -47,10 +47,21 @@ import core  # noqa: E402
 import coverage  # noqa: E402
 import curate  # noqa: E402
 import db  # noqa: E402
+import formant  # noqa: E402
 
 PREVIEW_DIR = os.path.join(tempfile.gettempdir(), "nama_phoneme_preview")
 DRAG_DIR = os.path.join(tempfile.gettempdir(), "nama_phoneme_drag")
 EMIT_LOCK = threading.Lock()
+
+BRIGHT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS unit_brightness (
+    bank_path TEXT NOT NULL, unit_id TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    seg_start REAL NOT NULL DEFAULT 0, seg_end REAL NOT NULL DEFAULT 0,
+    bright REAL,
+    PRIMARY KEY (bank_path, unit_id)
+);
+"""
 
 ROW_KEYS = ("bank_path", "unit_id", "name", "phonemes", "start", "end", "midi", "hz",
             "strength", "checked", "source", "lyrics", "cons", "vowel", "prev_vowel",
@@ -179,6 +190,102 @@ class Sidecar:
         return [{"bank_path": str(r.get("bank_path") or ""),
                  "unit_id": str(r.get("unit_id") or "")} for r in refs if r]
 
+    # ------------------------------------------------------------ brightness
+    def _ensure_bright_table(self, conn) -> None:
+        conn.executescript(BRIGHT_SCHEMA)
+
+    def _compute_brightness(self, conn) -> int:
+        """Measure missing/stale vowel brightness rows and store them in the DB.
+
+        A row is recomputed only when its vowel segment or source WAV changed.
+        Unmeasurable rows are stored with NULL so they are not retried on every
+        search.
+        """
+        self._ensure_bright_table(conn)
+        existing: Dict[Tuple[str, str], Tuple[str, float, float]] = {}
+        for bank_path, unit_id, source, seg_start, seg_end in conn.execute(
+                "SELECT bank_path, unit_id, source, seg_start, seg_end FROM unit_brightness"):
+            existing[(bank_path, unit_id)] = (source or "", float(seg_start), float(seg_end))
+        banks: Dict[str, Dict[str, dict]] = {}
+
+        def bank_unit(bank_path: str, unit_id: str) -> Optional[dict]:
+            if bank_path not in banks:
+                mapping: Dict[str, dict] = {}
+                try:
+                    bank = core.load_voicebank(bank_path)
+                    for item in bank.get("units") or []:
+                        mapping[str(item.get("id") or "")] = item
+                except Exception as exc:  # noqa: BLE001 - fall back to DB fields
+                    log("brightness bank read failed:", os.path.basename(bank_path), repr(exc))
+                banks[bank_path] = mapping
+            return banks[bank_path].get(unit_id)
+
+        tasks: List[Tuple[str, str, str, float, float]] = []
+        current = set()
+        for bank_path, unit_id, start, end, phonemes, source in conn.execute(
+                "SELECT u.bank_path, u.unit_id, u.start, u.end, u.phonemes, b.source"
+                " FROM units u JOIN banks b ON b.path = u.bank_path"):
+            key = (bank_path, unit_id)
+            current.add(key)
+            unit = bank_unit(bank_path, unit_id)
+            if unit is None:
+                unit = {"start": start, "end": end, "phonemes": phonemes, "phoneme_starts": []}
+            segment = formant.vowel_segment(unit)
+            if segment is None:
+                seg_start = seg_end = 0.0
+            else:
+                seg_start, seg_end = float(segment[0]), float(segment[1])
+            source_text = source or ""
+            previous = existing.get(key)
+            if (previous is not None and previous[0] == source_text
+                    and abs(previous[1] - seg_start) < 1e-6
+                    and abs(previous[2] - seg_end) < 1e-6):
+                continue
+            tasks.append((bank_path, unit_id, source_text, seg_start, seg_end))
+        stale = [key for key in existing if key not in current]
+        for bank_path, unit_id in stale:
+            conn.execute("DELETE FROM unit_brightness WHERE bank_path = ? AND unit_id = ?",
+                         (bank_path, unit_id))
+        if stale:
+            conn.commit()
+        total = len(tasks)
+        if total == 0:
+            return 0
+        progress(phase="bright", done=0, total=total)
+        cache: Dict[Tuple[str, float, float], Optional[float]] = {}
+        for index, (bank_path, unit_id, source_text, seg_start, seg_end) in enumerate(tasks, start=1):
+            value: Optional[float] = None
+            if seg_start > 0 and seg_end > seg_start and source_text and os.path.isfile(source_text):
+                cache_key = (source_text, round(seg_start, 6), round(seg_end, 6))
+                if cache_key in cache:
+                    value = cache[cache_key]
+                else:
+                    try:
+                        value = formant.measure(source_text, seg_start, seg_end)
+                    except Exception as exc:  # noqa: BLE001 - one bad row stays NULL
+                        log("brightness failed:", os.path.basename(bank_path), repr(exc))
+                        value = None
+                    cache[cache_key] = value
+            conn.execute(
+                "INSERT OR REPLACE INTO unit_brightness"
+                "(bank_path, unit_id, source, seg_start, seg_end, bright) VALUES (?,?,?,?,?,?)",
+                (bank_path, unit_id, source_text, seg_start, seg_end, value))
+            progress(phase="bright", done=index, total=total)
+        conn.commit()
+        return total
+
+    def _bright_values(self, conn, rows: List[dict]) -> Dict[Tuple[str, str], Optional[float]]:
+        keys = {(row["bank_path"], row["unit_id"]) for row in rows}
+        if not keys:
+            return {}
+        out: Dict[Tuple[str, str], Optional[float]] = {}
+        for bank_path, unit_id, bright in conn.execute(
+                "SELECT bank_path, unit_id, bright FROM unit_brightness"):
+            key = (bank_path, unit_id)
+            if key in keys:
+                out[key] = None if bright is None else float(bright)
+        return out
+
     # --------------------------------------------------------------- methods
     def db_open(self, params: Dict[str, Any]) -> Dict[str, Any]:
         folder = str(params.get("folder") or "").strip()
@@ -195,6 +302,7 @@ class Sidecar:
         banks = units = 0
         if exists:
             self.conn = db.connect(db_path)
+            self._ensure_bright_table(self.conn)
             banks = self.conn.execute("SELECT COUNT(*) FROM banks").fetchone()[0]
             units = self.conn.execute("SELECT COUNT(*) FROM units").fetchone()[0]
         return {"db_path": db_path, "folder": folder, "exists": exists,
@@ -219,11 +327,17 @@ class Sidecar:
         banks = self.conn.execute("SELECT COUNT(*) FROM banks").fetchone()[0]
         units = self.conn.execute("SELECT COUNT(*) FROM units").fetchone()[0]
         progress(phase="index", folder="", index=len(folders), total=len(folders), done=True)
+        self._compute_brightness(self.conn)
         return {**totals, "db_path": target, "folder": os.path.dirname(target),
                 "banks_total": banks, "units_total": units}
 
     def db_search(self, params: Dict[str, Any]) -> Dict[str, Any]:
         conn = self._require()
+        self._compute_brightness(conn)
+        sort = str(params.get("sort") or "name")
+        descending = bool(params.get("descending"))
+        db_sort = "name" if sort == "bright" else sort
+        db_descending = False if sort == "bright" else descending
         rows = db.search(
             conn,
             name=str(params.get("name") or "").strip(),
@@ -231,7 +345,7 @@ class Sidecar:
             min_midi=_number(params.get("min_midi")),
             max_midi=_number(params.get("max_midi")),
             min_ms=_number(params.get("min_ms")),
-            sort=str(params.get("sort") or "name"),
+            sort=db_sort,
             cons=str(params.get("cons") or "").strip(),
             vowel=str(params.get("vowel") or "").strip(),
             prev_vowel=str(params.get("prev_vowel") or "").strip(),
@@ -240,9 +354,17 @@ class Sidecar:
             hidden=_flag(params.get("hidden")),
             favorite=bool(params.get("favorite")),
             tags=str(params.get("tags") or "").strip(),
-            descending=bool(params.get("descending")),
+            descending=db_descending,
             song=str(params.get("song") or "").strip(),
         )
+        bright = self._bright_values(conn, rows)
+        for row in rows:
+            row["bright"] = bright.get((row["bank_path"], row["unit_id"]))
+        if sort == "bright":
+            measured = [row for row in rows if row["bright"] is not None]
+            missing = [row for row in rows if row["bright"] is None]
+            measured.sort(key=lambda row: float(row["bright"]), reverse=descending)
+            rows = measured + missing
         return {"rows": [_decorate(row) for row in rows]}
 
     def db_rename(self, params: Dict[str, Any]) -> Dict[str, Any]:
