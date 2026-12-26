@@ -695,6 +695,9 @@ def _synthesize_prepared(prep: Dict[str, Any], requested_ms: float, mode: str) -
             gain *= 0.999 / peak_cons
 
     xf_n = min(int(round(xf_seconds * EXPORT_RATE)), cons_piece.size, vowel_piece.size)
+    min_xf_n = int(math.ceil(MIN_CROSSFADE_MS / 1000.0 * EXPORT_RATE))
+    if xf_n < min_xf_n and cons_piece.size >= min_xf_n and vowel_piece.size >= min_xf_n:
+        xf_n = min_xf_n
     if xf_n <= 0:
         raise ValueError("音声が短すぎてクロスフェードできません。")
     linear = bool(mode != "simple" and period_used and period_corr >= 0.30)

@@ -473,6 +473,13 @@ def main() -> int:
             preview_seconds = handle.getnframes() / float(handle.getframerate())
         check(preview_seconds > 0.05, f"preview too short: {preview_seconds}")
         check(preview["join"]["crossfade_ms"] >= 5.0, f"crossfade too short: {preview['join']}")
+        for crossfade_ms in (5, 60):
+            boundary, _ = side.call("alchemy.preview", {
+                "kana": "か", "cons": cons_ref, "vowel": vowel_ref,
+                "crossfade_ms": crossfade_ms})
+            check(os.path.isfile(boundary["path"]), f"preview missing for {crossfade_ms}ms")
+            check(5.0 <= boundary["join"]["crossfade_ms"] <= 60.0,
+                  f"crossfade out of range for {crossfade_ms}ms: {boundary['join']}")
         err = side.call_error("alchemy.preview", {
             "kana": "か", "cons": cons_ref, "vowel": vowel_ref, "crossfade_ms": 4})
         check("クロスフェード" in err, f"bad crossfade error: {err}")
