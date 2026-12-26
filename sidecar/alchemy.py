@@ -682,12 +682,23 @@ def _synthesize_prepared(prep: Dict[str, Any], requested_ms: float, mode: str) -
     if cons_piece.size == 0 or vowel_piece.size == 0:
         raise ValueError("切り出した音声が空です。")
 
-    # Match the consonant level to the vowel side.
-    cons_rms = float(np.sqrt(np.mean(cons_piece * cons_piece))) if cons_piece.size else 0.0
-    vowel_rms = float(np.sqrt(np.mean(vowel_piece * vowel_piece))) if vowel_piece.size else 0.0
+    # Match the consonant side level to the vowel side by comparing the two
+    # vowel segments, then apply that ratio to the whole consonant side. Using
+    # the consonant piece itself would pull quiet consonants (k/t/s) up to the
+    # vowel level.
+    def _segment_rms(arr: np.ndarray, t0: float, t1: float, origin: float) -> float:
+        a = _idx(t0, origin, arr.size)
+        b = _idx(t1, origin, arr.size)
+        if b - a < 2:
+            return 0.0
+        segment = arr[a:b]
+        return float(np.sqrt(np.mean(segment * segment))) if segment.size else 0.0
+
+    cons_vowel_rms = _segment_rms(cons_arr, c_bounds["vowel_start"], c_bounds["vowel_end"], c_origin)
+    vowel_vowel_rms = _segment_rms(vowel_arr, v_bounds[0], v_bounds[1], v_origin)
     gain = 1.0
-    if cons_rms > 1e-6 and vowel_rms > 1e-6:
-        gain = float(min(20.0, max(0.05, vowel_rms / cons_rms)))
+    if cons_vowel_rms > 1e-6 and vowel_vowel_rms > 1e-6:
+        gain = float(min(20.0, max(0.05, vowel_vowel_rms / cons_vowel_rms)))
         cons_piece *= gain
         peak_cons = float(np.max(np.abs(cons_piece)))
         if peak_cons > 0.999:

@@ -14,6 +14,7 @@ consonants and formant vowels). The script
   bank JSON directly under ``<folder>``, 錬成 song/tag, original candidates
   recorded, sequential names, original WAVs unchanged, searchable after
   ``db.build``);
+* measures the consonant level ratio against the original material (fix 1);
 * measures the largest sample-to-sample step around the join (click check);
 * compares stage A vs a plain crossfade against a genuine sound that exists in
   the DB on 16 synthetic morae (spectral distance).
@@ -235,6 +236,130 @@ def make_bank(folder, name, items, sr=SR, f0=F0, seed_base=100, gap=0.070):
     bank_path = os.path.join(folder, f"{name}.nama-voices.json")
     core.save_voicebank(bank_path, bank)
     return wav_path, bank_path
+
+
+def write_samples_bank(folder, name, entries, sr=SR, f0=F0):
+    """Write one 16-bit WAV + bank from pre-made arrays.
+
+    ``entries`` is a list of ``(kana, phonemes, samples, phoneme_starts_rel)``.
+    """
+    pieces = []
+    units = []
+    cursor = 0.0
+    for kana, phonemes, samples, starts_rel in entries:
+        pieces.append(samples)
+        pieces.append(np.zeros(int(sr * 0.070)))
+        start = cursor
+        end = start + samples.size / float(sr)
+        units.append(core.Unit(kana, list(phonemes), round(start, 6), round(end, 6),
+                               "checked", [round(start + s, 6) for s in starts_rel]))
+        cursor = end + 0.070
+    full = np.concatenate(pieces)
+    peak = float(np.max(np.abs(full)))
+    if peak > 0.99:
+        full = full * (0.99 / peak)
+    pcm = np.clip(np.round(full * 32767.0), -32768, 32767).astype("<i2").tobytes()
+    os.makedirs(folder, exist_ok=True)
+    wav_path = os.path.join(folder, f"{name}.wav")
+    with wave.open(wav_path, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(sr)
+        handle.writeframes(pcm)
+    facts = core.read_wav(wav_path)
+    midi = 69.0 + 12.0 * math.log2(f0 / 440.0)
+    pitches = [{"midi": round(midi, 2), "hz": f0, "strength": 0.9} for _ in units]
+    bank = core.make_voicebank(facts, units, "", "synthetic", pitches, song="合成")
+    bank_path = os.path.join(folder, f"{name}.nama-voices.json")
+    core.save_voicebank(bank_path, bank)
+    return wav_path, bank_path
+
+
+def check_cons_level(folder):
+    """Fix 1: consonant level follows the vowel-segment ratio, not the piece RMS."""
+    os.makedirs(folder, exist_ok=True)
+    total, vowel_start = make_mora("k", "a", 3101)
+    vowel_idx = int(round(vowel_start * SR))
+    cons_arr = total.copy()
+    cons_arr[:vowel_idx] *= 0.15
+    cons_vowel_arr = cons_arr[vowel_idx:]
+
+    def rms(x):
+        return float(np.sqrt(np.mean(x * x))) if x.size else 0.0
+
+    original_ratio = rms(cons_arr[:vowel_idx]) / rms(cons_vowel_arr)
+
+    v_total, v_split = make_mora("k", "a", 3307)
+    v_cut = int(round(v_split * SR))
+    vowel_clip = v_total[v_cut:]
+    vowel_clip = vowel_clip.copy()
+    ramp = np.linspace(0.0, 1.0, int(SR * 0.003))
+    vowel_clip[:ramp.size] *= ramp
+    half_clip = vowel_clip * 0.5
+
+    _, cons_bank = write_samples_bank(folder, "level_cons", [
+        ("か", ["k", "a"], cons_arr, [0.0, vowel_start]),
+    ])
+    _, vowel_bank_full = write_samples_bank(folder, "level_vowel_full", [
+        ("あ", ["a"], vowel_clip, [0.0]),
+    ])
+    _, vowel_bank_half = write_samples_bank(folder, "level_vowel_half", [
+        ("あ", ["a"], half_clip, [0.0]),
+    ])
+
+    conn = db.connect(os.path.join(folder, db.DB_DEFAULT))
+    try:
+        db.index_folders(conn, [folder])
+        cons_ref = {"bank_path": cons_bank, "unit_id": "u001"}
+        full_ref = {"bank_path": vowel_bank_full, "unit_id": "u001"}
+        half_ref = {"bank_path": vowel_bank_half, "unit_id": "u001"}
+
+        def synth(vowel_ref, mode="alchemy"):
+            return alchemy.synthesize(conn, {
+                "kana": "か", "cons": cons_ref, "vowel": vowel_ref,
+                "crossfade_ms": 20, "mode": mode,
+            })
+
+        full = synth(full_ref)
+        sr_out = export_audio.EXPORT_SAMPLE_RATE
+        v_idx = int(round(full["vowel_start"] * sr_out))
+        out = full["samples"]
+        out_ratio = rms(out[:v_idx]) / rms(out[v_idx:])
+        check(abs(out_ratio - original_ratio) <= 0.20 * original_ratio,
+              f"consonant/vowel RMS ratio drifted: before={original_ratio:.4f} "
+              f"after={out_ratio:.4f} gain={full['join']['gain']}")
+        print(f"  consonant level: original ratio={original_ratio:.4f} "
+              f"synthesized ratio={out_ratio:.4f} gain={full['join']['gain']:.3f}")
+
+        half = synth(half_ref)
+        half_out = half["samples"]
+        half_v_idx = int(round(half["vowel_start"] * sr_out))
+        cons_full = rms(out[:v_idx])
+        cons_half = rms(half_out[:half_v_idx])
+        ratio_half = cons_half / cons_full if cons_full > 1e-9 else 0.0
+        check(0.40 <= ratio_half <= 0.60,
+              f"halving the vowel side did not halve the consonant: {ratio_half:.3f} "
+              f"(gain full={full['join']['gain']} half={half['join']['gain']})")
+        print(f"  vowel side halved: consonant level x{ratio_half:.3f}")
+
+        # Short consonant-side vowel segment: keep gain at 1.0 instead of guessing.
+        short_total, short_split = make_mora("k", "a", 3501)
+        short_idx = int(round(short_split * SR))
+        tiny = short_total[: short_idx + 1]
+        _, tiny_bank = write_samples_bank(folder, "level_tiny_vowel", [
+            ("か", ["k", "a"], tiny, [0.0, short_split]),
+        ])
+        tiny_ref = {"bank_path": tiny_bank, "unit_id": "u001"}
+        db.index_folders(conn, [folder])
+        # A very short vowel is rejected by _idx (<2 samples) -> gain stays 1.0.
+        tiny_res = alchemy.synthesize(conn, {
+            "kana": "か", "cons": tiny_ref, "vowel": full_ref,
+            "crossfade_ms": 20, "mode": "alchemy",
+        })
+        check(abs(tiny_res["join"]["gain"] - 1.0) < 1e-6,
+              f"short vowel segment changed the gain: {tiny_res['join']['gain']}")
+    finally:
+        conn.close()
 
 
 class Sidecar:
@@ -554,6 +679,9 @@ def main() -> int:
                   if r["source"] in (saved["wav_path"], saved2["wav_path"])),
               "saved rows lost song/tag")
 
+        # --- fix 1: consonant level follows the vowel-segment ratio -------
+        check_cons_level(os.path.join(tmp, "level"))
+
         # --- quality comparison: stage A vs plain crossfade ---------------
         conn = db.connect(os.path.join(main_folder, db.DB_DEFAULT))
         try:
@@ -587,7 +715,8 @@ def main() -> int:
                 dist_b = log_spectral_distance(res_b["samples"], genuine)
                 rows_a.append(dist_a)
                 rows_b.append(dist_b)
-                print(f"  {kana}: stageA={dist_a:.4f}  simple={dist_b:.4f}")
+                print(f"  {kana}: stageA={dist_a:.4f}  simple={dist_b:.4f}  "
+                      f"gain={res_a['join']['gain']:.3f}")
             avg_a = sum(rows_a) / len(rows_a)
             avg_b = sum(rows_b) / len(rows_b)
             print(f"  average: stageA={avg_a:.4f}  simple={avg_b:.4f}  "
