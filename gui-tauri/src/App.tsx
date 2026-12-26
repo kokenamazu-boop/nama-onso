@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import * as api from "./lib/api";
 import { Wizard } from "./components/Wizard";
+import AlchemyTab from "./tabs/AlchemyTab";
 import CurateTab from "./tabs/CurateTab";
 import DbTab from "./tabs/DbTab";
 import WaveTab from "./tabs/WaveTab";
@@ -8,7 +9,7 @@ import type { Theme, WaveOpenRequest } from "./lib/types";
 import { hasSeenWizard, markWizardSeen } from "./lib/wizard";
 
 const THEME_KEY = "nama.onso.theme";
-type Tab = "wave" | "db" | "curate";
+type Tab = "wave" | "db" | "curate" | "alchemy";
 
 function initialTheme(): Theme {
   return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
@@ -79,6 +80,13 @@ export default function App() {
           >
             音素の選抜
           </button>
+          <button
+            className={`shell-tab${tab === "alchemy" ? " active" : ""}`}
+            onClick={() => setTab("alchemy")}
+            aria-current={tab === "alchemy" ? "page" : undefined}
+          >
+            音素錬成
+          </button>
         </nav>
         <div className="theme-switch" role="group" aria-label="テーマ">
           <button
@@ -114,6 +122,9 @@ export default function App() {
         </div>
         <div className="tab-host" hidden={tab !== "curate"}>
           <CurateTab isActive={tab === "curate"} />
+        </div>
+        <div className="tab-host" hidden={tab !== "alchemy"}>
+          <AlchemyTab isActive={tab === "alchemy"} />
         </div>
       </main>
 

@@ -14,13 +14,14 @@ gui-tauri/
     tabs/WaveTab.tsx   段階2の波形窓（メイン）
     tabs/BatchView.tsx 段階3のフォルダ一括処理（波形タブ内のサブビュー）
     tabs/CurateTab.tsx 段階3の音素の選抜（独立タブ）
+    tabs/AlchemyTab.tsx 音素錬成（独立タブ）
     components/WaveView.tsx  wavesurfer.js の波形・リージョン・操作
   src-tauri/           Tauri 2：窓・ダイアログ・サイドカー・音声のasset許可
 sidecar/
   onso_sidecar.py      stdin/stdout の JSON Lines サーバー
 ```
 
-1窓のタブ構成です（U-4）：**波形 / 音素DB / 音素の選抜**。
+1窓のタブ構成です（U-4）：**波形 / 音素DB / 音素の選抜 / 音素錬成**。
 Rust はサイドカーの起動・終了、JSON の往復、ダイアログ、ドラッグ、asset protocol の
 許可だけを担当します。検索・整列・保存・書き出しのロジックはサイドカー（＝既存の
 Python 関数）側です。
@@ -117,6 +118,14 @@ npm run tauri build      # -> src-tauri/target/release/bundle/nsis/なま音素_
 - 試聴（WebAudio）、REAPER／エクスプローラーへのドラッグ準備。
 - 追加：選択行を波形タブで開く（W-4）。
 
+### 音素錬成タブ
+- かな1モーラを入力して `alchemy.candidates` を呼び、子音側・母音側の候補
+  （発音・音程・明るさ・長さ・★）を並べる。素材フォルダは音素DBで開いているもの。
+- 候補は `db.preview` で試聴、選んだ2つは `alchemy.preview` で合成・試聴し、
+  `alchemy.save` で `<素材フォルダ>/alchemy/` に保存する。クロスフェード長は 5〜60ms。
+- 保存後に「索引を更新」（`db.build`）で音素DBの検索に反映する。
+- 試聴は常に前の音を止めてから再生し、重ならない。
+
 ## 確認用
 
 ```powershell
@@ -161,4 +170,5 @@ npm run build
 - `db.duplicates` の返す行に `note` / `ms` がないため、サイドカー側で表示用の値を足しています。
 - 段階1の15メソッドは変更していません。段階2で追加したのは
   `wave.open` / `wave.align` / `wave.save` / `wave.export_rpp`、段階3で追加したのは
-  `batch.run` と `curate.run` です。
+  `batch.run` と `curate.run`、音素錬成で追加したのは `alchemy.candidates` /
+  `alchemy.preview` / `alchemy.save` です。

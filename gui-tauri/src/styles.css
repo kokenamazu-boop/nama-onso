@@ -2037,3 +2037,256 @@ select {
   font-weight: 600;
   color: var(--danger);
 }
+
+/* --------------------------------------------------------------- alchemy */
+.alchemy-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+
+.alchemy-folder {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-soft);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 11px;
+}
+
+.alchemy-query {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 14px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+
+.alchemy-kana {
+  width: 96px;
+  font-size: 13px;
+}
+
+.alchemy-parsed {
+  color: var(--text-soft);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.alchemy-query .status {
+  margin-left: auto;
+  max-width: 42%;
+}
+
+.alchemy-notice {
+  padding: 6px 14px;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--line);
+  color: var(--text-soft);
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  flex: 0 0 auto;
+}
+
+.alchemy-notice.error {
+  background: color-mix(in srgb, var(--danger) 12%, var(--panel));
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.alchemy-main {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 8px;
+  padding: 8px 14px;
+}
+
+.alchemy-side {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.alchemy-side-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+
+.alchemy-side-head h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.alchemy-side-head .muted {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.alchemy-row {
+  display: grid;
+  grid-template-columns: minmax(48px, 1fr) 52px 50px 46px 16px 30px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  min-height: 26px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.alchemy-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alchemy-row-head {
+  min-height: 24px;
+  background: var(--head-bg);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+  flex: 0 0 auto;
+}
+
+.alchemy-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.alchemy-row:not(.alchemy-row-head) {
+  cursor: pointer;
+}
+
+.alchemy-row:not(.alchemy-row-head):hover {
+  background: var(--surface);
+}
+
+.alchemy-row.selected {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.alchemy-row.playing {
+  background: var(--playing);
+}
+
+.alchemy-row.playing .alchemy-name {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.alchemy-name {
+  font-weight: 500;
+}
+
+.alchemy-play {
+  padding: 1px 5px;
+  min-width: 26px;
+  text-align: center;
+  line-height: 1.3;
+}
+
+.alchemy-empty {
+  padding: 20px 12px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.alchemy-results {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 14px 8px;
+}
+
+.alchemy-result-line {
+  padding: 5px 8px;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  color: var(--text-soft);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.alchemy-result-path {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 10.5px;
+  color: var(--text);
+}
+
+.alchemy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 14px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+
+.alchemy-crossfade {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.alchemy-crossfade input[type="range"] {
+  width: 170px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  accent-color: var(--accent);
+}
+
+.alchemy-crossfade-value {
+  min-width: 38px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.alchemy-selection {
+  margin-left: auto;
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 11px;
+}

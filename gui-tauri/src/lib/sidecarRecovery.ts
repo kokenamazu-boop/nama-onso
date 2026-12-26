@@ -20,7 +20,8 @@ export function createRecoveryState(): RecoveryState {
 
 /** Methods that rely on the index the sidecar currently has open. */
 export function usesOpenIndex(method: string): boolean {
-  return method.startsWith("db.") && method !== "db.open";
+  if (method === "db.open") return false;
+  return method.startsWith("db.") || method.startsWith("alchemy.");
 }
 
 /** The sidecar exited while it had an index open. */

@@ -56,10 +56,13 @@ describe("sidecarRecovery", () => {
     expect(takeReopenFolder(state, "db.rename")).toBe("C:\\built");
   });
 
-  it("recognises db.* methods except db.open", () => {
+  it("recognises db.* methods except db.open, and alchemy.*", () => {
     expect(usesOpenIndex("db.search")).toBe(true);
     expect(usesOpenIndex("db.rename")).toBe(true);
     expect(usesOpenIndex("db.open")).toBe(false);
+    expect(usesOpenIndex("alchemy.candidates")).toBe(true);
+    expect(usesOpenIndex("alchemy.preview")).toBe(true);
+    expect(usesOpenIndex("alchemy.save")).toBe(true);
     expect(usesOpenIndex("wave.open")).toBe(false);
   });
 });
