@@ -42,6 +42,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+import alchemy  # noqa: E402
 import batch  # noqa: E402
 import core  # noqa: E402
 import coverage  # noqa: E402
@@ -760,6 +761,20 @@ class Sidecar:
         target = str(params.get("target") or "").strip()
         return coverage.report(folder, target or None)
 
+    # -------------------------------------------------------------- alchemy
+    def alchemy_candidates(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        conn = self._require()
+        result = alchemy.candidates(conn, params)
+        return result
+
+    def alchemy_preview(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        conn = self._require()
+        return alchemy.preview(conn, params)
+
+    def alchemy_save(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        conn = self._require()
+        return alchemy.save(conn, params, default_folder=self.folder)
+
     # -------------------------------------------------------------- dispatch
     def dispatch(self, method: str, params: Dict[str, Any]) -> Any:
         handler = {
@@ -785,6 +800,9 @@ class Sidecar:
             "batch.run": self.batch_run,
             "curate.run": self.curate_run,
             "coverage.report": self.coverage_report,
+            "alchemy.candidates": self.alchemy_candidates,
+            "alchemy.preview": self.alchemy_preview,
+            "alchemy.save": self.alchemy_save,
         }.get(method)
         if handler is None:
             raise ValueError(f"unknown method: {method}")
