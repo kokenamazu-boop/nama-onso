@@ -8,8 +8,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use serde_json::{json, Value};
 use std::collections::HashMap;
+use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
@@ -17,6 +18,109 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+const SIDECAR_LOG_NAME: &str = "sidecar.log";
+const SIDECAR_LOG_LIMIT: u64 = 1024 * 1024;
+
+/// Local wall-clock timestamp (`YYYY-MM-DD HH:MM:SS.mmm`) without extra crates.
+fn log_timestamp() -> String {
+    #[cfg(windows)]
+    {
+        #[repr(C)]
+        struct SystemTime {
+            year: u16,
+            month: u16,
+            day_of_week: u16,
+            day: u16,
+            hour: u16,
+            minute: u16,
+            second: u16,
+            milliseconds: u16,
+        }
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetLocalTime(lp_system_time: *mut SystemTime);
+        }
+        let mut now = SystemTime {
+            year: 0,
+            month: 0,
+            day_of_week: 0,
+            day: 0,
+            hour: 0,
+            minute: 0,
+            second: 0,
+            milliseconds: 0,
+        };
+        unsafe {
+            GetLocalTime(&mut now);
+        }
+        format!(
+            "{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}",
+            now.year,
+            now.month,
+            now.day,
+            now.hour,
+            now.minute,
+            now.second,
+            now.milliseconds
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        let seconds = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_secs())
+            .unwrap_or(0);
+        format!("unix:{seconds}")
+    }
+}
+
+/// Append-only sidecar log in the OS app-log directory (outside the repo).
+/// Once the file would exceed 1 MB the old contents are discarded.
+#[derive(Clone)]
+struct SidecarLog {
+    path: PathBuf,
+    lock: Arc<Mutex<()>>,
+}
+
+impl SidecarLog {
+    fn new(app: &AppHandle) -> Self {
+        let dir = app
+            .path()
+            .app_log_dir()
+            .unwrap_or_else(|_| std::env::temp_dir().join("nama-onso-logs"));
+        Self {
+            path: dir.join(SIDECAR_LOG_NAME),
+            lock: Arc::new(Mutex::new(())),
+        }
+    }
+
+    fn path(&self) -> &Path {
+        &self.path
+    }
+
+    fn write(&self, message: &str) {
+        let _guard = match self.lock.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if let Some(parent) = self.path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let line = format!("[{}] {}\n", log_timestamp(), message);
+        if let Ok(metadata) = std::fs::metadata(&self.path) {
+            if metadata.len().saturating_add(line.len() as u64) > SIDECAR_LOG_LIMIT {
+                let _ = std::fs::write(&self.path, b"");
+            }
+        }
+        if let Ok(mut file) = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)
+        {
+            let _ = file.write_all(line.as_bytes());
+        }
+    }
+}
 
 /// A sidecar line. `result` stays raw JSON so a 4,500-row search is parsed once
 /// in the webview instead of becoming a serde_json::Value tree and back.
@@ -349,7 +453,11 @@ fn allow_media_path(app: AppHandle, path: String) -> Result<(), String> {
 }
 
 fn spawn_sidecar(app: &AppHandle, inner: &Arc<Mutex<Inner>>) -> Result<(), String> {
-    let program = resolve_sidecar(app)?;
+    let log = SidecarLog::new(app);
+    let program = resolve_sidecar(app).map_err(|error| {
+        log.write(&format!("start failed: {error}"));
+        format!("{error}（ログ: {}）", log.path().display())
+    })?;
     let (mut command, label, working_dir) = match &program {
         SidecarProgram::Exe(path) => {
             let command = Command::new(path);
@@ -381,9 +489,13 @@ fn spawn_sidecar(app: &AppHandle, inner: &Arc<Mutex<Inner>>) -> Result<(), Strin
         command.creation_flags(CREATE_NO_WINDOW);
     }
 
-    let mut child = command
-        .spawn()
-        .map_err(|error| format!("サイドカーを起動できません: {error}"))?;
+    let mut child = command.spawn().map_err(|error| {
+        let message = format!("サイドカーを起動できません: {error}");
+        log.write(&format!("start failed: {message}"));
+        format!("{message}（ログ: {}）", log.path().display())
+    })?;
+    let pid = child.id();
+    log.write(&format!("sidecar start: {label} (pid {pid})"));
     let stdin = child
         .stdin
         .take()
@@ -403,11 +515,16 @@ fn spawn_sidecar(app: &AppHandle, inner: &Arc<Mutex<Inner>>) -> Result<(), Strin
 
     let stdout_app = app.clone();
     let stdout_inner = inner.clone();
-    std::thread::spawn(move || read_stdout(stdout_app, stdout_inner, stdout));
+    let stdout_log = log.clone();
+    std::thread::spawn(move || {
+        read_stdout(stdout_app, stdout_inner, stdout, stdout_log);
+    });
     if let Some(stderr) = stderr {
+        let stderr_log = log.clone();
         std::thread::spawn(move || {
             for line in BufReader::new(stderr).lines().map_while(Result::ok) {
                 eprintln!("[sidecar] {line}");
+                stderr_log.write(&format!("stderr: {line}"));
             }
         });
     }
@@ -419,7 +536,12 @@ fn spawn_sidecar(app: &AppHandle, inner: &Arc<Mutex<Inner>>) -> Result<(), Strin
     Ok(())
 }
 
-fn read_stdout(app: AppHandle, inner: Arc<Mutex<Inner>>, stdout: std::process::ChildStdout) {
+fn read_stdout(
+    app: AppHandle,
+    inner: Arc<Mutex<Inner>>,
+    stdout: std::process::ChildStdout,
+    log: SidecarLog,
+) {
     for line in BufReader::new(stdout).lines().map_while(Result::ok) {
         let line = line.trim();
         if line.is_empty() {
@@ -436,11 +558,32 @@ fn read_stdout(app: AppHandle, inner: Arc<Mutex<Inner>>, stdout: std::process::C
         guard.stdin = None;
         (std::mem::take(&mut guard.pending), guard.child.take())
     };
-    if let Some(mut child) = child {
-        let _ = child.wait();
-    }
+    let exit_code = match child {
+        Some(mut child) => match child.wait() {
+            Ok(status) => {
+                let code = status
+                    .code()
+                    .map(|value| value.to_string())
+                    .unwrap_or_else(|| "不明".to_string());
+                log.write(&format!("sidecar exit: exit code = {code}"));
+                code
+            }
+            Err(error) => {
+                log.write(&format!("sidecar exit: exit code = 不明（wait 失敗: {error}）"));
+                "不明".to_string()
+            }
+        },
+        None => {
+            log.write("sidecar exit: exit code = 不明（既に回収済み）");
+            "不明".to_string()
+        }
+    };
+    let message = format!(
+        "サイドカーが終了しました（終了コード: {exit_code}）。ログ: {}",
+        log.path().display()
+    );
     for (_, sender) in pending {
-        let _ = sender.send(Err("サイドカーが終了しました。".to_string()));
+        let _ = sender.send(Err(message.clone()));
     }
     let _ = app.emit("sidecar://status", json!({ "running": false }));
 }

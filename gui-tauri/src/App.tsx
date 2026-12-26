@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import * as api from "./lib/api";
 import { Wizard } from "./components/Wizard";
 import CurateTab from "./tabs/CurateTab";
 import DbTab from "./tabs/DbTab";
@@ -30,6 +31,19 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void api.watchSidecarStatus().then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
 
   const openInWave = (request: WaveOpenRequest) => {
     setWaveRequest({ ...request, token: Date.now() });
